@@ -451,10 +451,11 @@ function main() {
       '<form class="searchbox" id="homeSearch"><input name="q" placeholder="예: 신고기한 연장, 최초 사업연도" aria-label="검색어"><button class="btn">찾기</button></form>' +
       '<div class="card preview" id="homePv" hidden aria-live="polite"></div>' +
       (recent.length ? '<h2 class="section-h">최근 추가된 요약</h2><div class="lec-list">' + recent.map(lecItem).join("") + "</div>" : "") +
-      '<h2 class="section-h">메뉴</h2><div class="grid">' +
+      '<h2 class="section-h">📚 세무 공부</h2><div class="grid">' +
         tile("#/lectures", "📘", "강의 요약", "세목 › 강의 사이트 › 강의별로 요약과 거래처 Q&A를 모아 봐요.") +
         tile("#/search", "🔎", "검색", "강의 요약·사전·세법 조문에서 찾고, 해석·판례로 이어 줘요.") +
         tile("#/dict", "📖", "나의 세무 사전", "블로그 주제마다 조문과 실무 포인트를 덧붙였어요.") +
+      '</div><h2 class="section-h">🗂 업무 도구</h2><div class="grid">' +
         tile("#/clients", "📊", "거래처 현황", "신고 업무 현황과 거래처 정보를 PC에서 관리해요.") +
         tile("#/payroll", "💰", "급여 및 4대보험 계산기", "세후·세전 역산, 4대보험, 주휴·연장근로수당을 계산해요.") +
         tile("#/calculator", "🧮", "계산기 · 만들 기능", "만들 예정인 계산기를 모아 뒀어요.", true) +
@@ -479,12 +480,18 @@ function main() {
       esc([l.date ? "요약 " + l.date : "", l.length, kw].filter(Boolean).join("  |  ")) + "</p></div></a>";
   }
 
-  var lecCat = "";
+  /* 강의 요약 · 검색 · 나의 세무 사전을 '세무 공부' 하나로 묶어 위에 같은 탭을 둬요 */
+  function studyTabs(cur) {
+    return '<div class="study-tabs" role="tablist" aria-label="세무 공부">' + [["lectures", "#/lectures", "📘 강의 요약"], ["search", "#/search", "🔎 검색"], ["dict", "#/dict", "📖 나의 세무 사전"]].map(function (t) {
+      return '<a role="tab" class="chip' + (t[0] === cur ? " on" : "") + '" aria-selected="' + (t[0] === cur) + '" href="' + t[1] + '">' + t[2] + "</a>";
+    }).join("") + "</div>";
+  }
+  var lecCat = "", lecOpen = {};
   function viewLectures() {
     var cs = courses(), cats = [];
     cs.forEach(function (c) { if (cats.indexOf(c.category) === -1) cats.push(c.category); });
     app.innerHTML = sampleNotice() +
-      '<h1 class="page-title">강의 요약</h1>' +
+      studyTabs("lectures") + '<h1 class="page-title">강의 요약</h1>' +
       '<p class="page-sub">대분류(세목) › 중분류(강의 사이트) › 강의 순서로 모았어요. 총 ' + LECTURES.length + '개</p>' +
       '<div class="chips cat-chips" id="catChips">' + ['전체'].concat(cats).map(function (c) {
         return '<button type="button" class="chip' + ((lecCat || "전체") === c ? " on" : "") + '" data-cat="' + esc(c) + '">' + esc(c) + "</button>";
@@ -502,11 +509,32 @@ function main() {
         });
         if (f && !items.length) return;
         if (c.category !== lastCat) { html += '<h2 class="cat-h">' + esc(c.category) + "</h2>"; lastCat = c.category; }
+        var total = c.total || (items.length ? Math.max.apply(null, items.map(function (l) { return l.no; })) : 0), have = {};
+        c.items.forEach(function (l) { have[l.no] = l; });
+        var jump = "";
+        if (!f && total > 10) {
+          jump = '<div class="lec-jump" aria-label="강의 번호로 바로 가기">';
+          for (var n = 1; n <= total; n++) jump += have[n] && !have[n].stub ? '<a href="' + lecHref(have[n]) + '" title="' + esc(have[n].title) + '">' + n + "</a>" : '<span title="아직 요약 전">' + n + "</span>";
+          jump += "</div>";
+        }
+        var body;
+        if (!items.length) body = '<p class="muted">아직 정리된 강의가 없어요.</p>';
+        else if (f || items.length <= 10) body = '<div class="lec-list">' + items.map(lecItem).join("") + "</div>";
+        else {  /* 10강씩 접어 둬요. 가장 최근 묶음만 펼쳐요 */
+          var groups = {}, keys = [];
+          items.forEach(function (l) { var k = Math.floor((l.no - 1) / 10); if (!groups[k]) { groups[k] = []; keys.push(k); } groups[k].push(l); });
+          var last = keys[keys.length - 1];
+          body = keys.map(function (k) {
+            var gid = c.category + "|" + c.site + "|" + k, open = gid in lecOpen ? lecOpen[gid] : k === last;
+            return '<details class="lec-group" data-gid="' + esc(gid) + '"' + (open ? " open" : "") + '><summary><b>' + (k * 10 + 1) + "~" + Math.min(k * 10 + 10, Math.max(total, groups[k][groups[k].length - 1].no)) + '강</b> <span class="muted">' + groups[k].length + "개 · " +
+              esc(groups[k].map(function (l) { return l.title.replace(/^\d+[_.\s]*/, ""); }).slice(0, 4).join(", ")) + (groups[k].length > 4 ? " …" : "") + '</span></summary><div class="lec-list">' + groups[k].map(lecItem).join("") + "</div></details>";
+          }).join("");
+        }
         html += '<section class="site-group"><h3 class="site-h">' + esc(c.site) +
-          ' <span class="muted">' + (c.total ? c.items.length + " / " + c.total + "강" : c.items.length + "강") + "</span></h3>" +
-          '<div class="lec-list">' + (items.length ? items.map(lecItem).join("") : '<p class="muted">아직 정리된 강의가 없어요.</p>') + "</div></section>";
+          ' <span class="muted">' + (c.total ? c.items.length + " / " + c.total + "강" : c.items.length + "강") + "</span></h3>" + jump + body + "</section>";
       });
       tree.innerHTML = html || '<p class="muted">맞는 강의가 없어요.</p>';
+      tree.querySelectorAll(".lec-group").forEach(function (d) { d.addEventListener("toggle", function () { lecOpen[d.dataset.gid] = d.open; }); });
     }
     document.getElementById("catChips").onclick = function (e) {
       var b = e.target.closest("[data-cat]"); if (!b) return;
@@ -790,7 +818,7 @@ function main() {
     LECTURES.forEach(function (l) { (l.keywords || []).forEach(function (k) { if (kws.indexOf(k) === -1) kws.push(k); }); });
     kws = kws.sort(function () { return Math.random() - 0.5; }).slice(0, 12);
     app.innerHTML = sampleNotice() +
-      '<h1 class="page-title">검색</h1>' +
+      studyTabs("search") + '<h1 class="page-title">검색</h1>' +
       '<p class="page-sub">강의 요약·거래처 질문·내 질문과 주요 세법 조문 전체에서 찾고, 국세청 해석과 판례는 원문 사이트로 바로 이어 드려요. 단어만 넣어도 아래에 볼 조문과 강의 목차가 바로 보여요.</p>' +
       '<form class="searchbox" id="searchForm"><input name="q" id="q" placeholder="예: 외부감사 끝나지 않으면 신고기한 연장" aria-label="검색어" value="' + esc(q) + '"><button class="btn">찾기</button></form>' +
       '<div class="card preview" id="pv" hidden aria-live="polite"></div>' +
@@ -858,7 +886,7 @@ function main() {
   function viewDict() {
     var cats = [];
     DICT.forEach(function (d) { if (cats.indexOf(d.category) === -1) cats.push(d.category); });
-    app.innerHTML = '<h1 class="page-title">나의 세무 사전</h1>' +
+    app.innerHTML = studyTabs("dict") + '<h1 class="page-title">나의 세무 사전</h1>' +
       '<p class="page-sub">블로그에 쉽게 풀어 쓴 주제마다 조문·해석·실무 포인트를 덧붙였어요. 조문을 누르면 현행 조문이 떠요.</p>' +
       (DICT.length ? '<div class="searchbox"><input id="dictFilter" placeholder="주제나 단어로 거르기" aria-label="사전 거르기"></div><div id="dictList"></div>' :
         '<div class="card placeholder"><b>아직 사전 항목이 없어요.</b><p class="muted" style="margin:6px 0 0">블로그 주제를 알려 주면 클로드가 항목을 만들어 \'나의 업무 노트\\사전\' 폴더에 넣어 둬요.</p></div>');
@@ -1812,6 +1840,7 @@ function main() {
     else if (nav === "ask") viewAsk();
     else { nav = "home"; viewHome(); }
     document.querySelectorAll(".sidenav a").forEach(function (a) { a.classList.toggle("active", a.dataset.nav === nav); });
+    var sg = document.querySelector(".nav-group"); if (sg) sg.classList.toggle("on", ["lectures", "search", "dict"].indexOf(nav) !== -1);
     if (parts[0] !== "lecture") window.scrollTo(0, 0);
   }
 
@@ -1826,6 +1855,12 @@ function main() {
     document.querySelectorAll(".lec-host").forEach(function (h) { h.setAttribute("data-theme", next); });
     store("theme", next);
   };
+  /* 긴 목록에서 맨 위로 */
+  var topBtn = document.createElement("button");
+  topBtn.className = "to-top"; topBtn.type = "button"; topBtn.setAttribute("aria-label", "맨 위로"); topBtn.textContent = "↑";
+  topBtn.onclick = function () { window.scrollTo({ top: 0, behavior: "smooth" }); };
+  document.body.appendChild(topBtn);
+  window.addEventListener("scroll", function () { topBtn.classList.toggle("show", window.scrollY > 700); }, { passive: true });
   document.getElementById("menuBtn").onclick = function () { document.body.classList.toggle("nav-open"); };
   document.getElementById("scrim").onclick = function () { document.body.classList.remove("nav-open"); };
   document.getElementById("navFoot").textContent = USING_SAMPLE ? "예시 데이터로 보는 중" :
