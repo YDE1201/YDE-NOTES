@@ -302,3 +302,12 @@ details.client p{margin:4px 0 0}
 .vault-site { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 6px; margin-bottom: 6px; }
 @media (max-width: 640px) { .vault-site { grid-template-columns: 1fr; } }
 .vault-note { margin: 10px 0 0; font-size: 13px; }
+/* 급여 및 4대보험 계산기 */
+.pr-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.pr-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 14px 0; }
+.pr-sum div { display: flex; flex-direction: column; gap: 2px; }
+.pr-sum b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.pr-sum .pr-big b { font-size: 26px; color: var(--accent); }
+.pr-table td:nth-child(2), .pr-table td:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
+.pr-table tr.pr-tot td { font-weight: 700; background: var(--surface-2); }
+.pr-note { font-size: 13px; margin: 10px 0 0; }
