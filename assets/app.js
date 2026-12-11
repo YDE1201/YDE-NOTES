@@ -1392,17 +1392,152 @@ function main() {
     return g;
   }
 
+  /* ---------- 건강보험 퇴직정산 ----------
+     공단 EDI '건강보험 고지내역' 엑셀(4대보험 인별 고지내역 파일의 '건강보험' 시트 포함)을 이 브라우저에서만 읽어요.
+     파일은 어디에도 보내거나 저장하지 않고, 주민등록번호 칸은 읽지도 보여 주지도 않아요. 이름(같은 이름이면 증번호 끝 4자리)으로 사람을 골라요. */
+  var HI_COLS = [["hi", "건강보험"], ["ltc", "장기요양"]];
+  function hiState() { return viewPayroll.hiS || (viewPayroll.hiS = { year: new Date().getFullYear(), out: 12, people: {}, pick: "", grid: null, adj: { hi: 0, ltc: 0 }, rest: { hi: 0, ltc: 0 } }); }
+  function hiEmpty() { var g = {}; HI_COLS.forEach(function (c) { g[c[0]] = []; for (var m = 0; m < 12; m++) g[c[0]].push([0, 0, 0, 0]); }); return g; }  /* [고지(산출), 정산(당해), 연말정산(전년), 연말정산(전전년)] */
+  function loadXlsx(cb) {
+    if (window.XLSX) return cb(true);
+    var s = document.createElement("script"); s.src = "vendor/xlsx.full.min.js";
+    s.onload = function () { cb(true); }; s.onerror = function () { cb(false); }; document.head.appendChild(s);
+  }
+  function hiReadFiles(files, done) {
+    var rows = [], left = files.length;
+    if (!left) return done(rows);
+    Array.prototype.forEach.call(files, function (file) {
+      var rd = new FileReader();
+      rd.onload = function () {
+        try {
+          var wb = XLSX.read(new Uint8Array(rd.result), { type: "array" });
+          wb.SheetNames.forEach(function (sn) {
+            var aoa = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: "" });
+            for (var h = 0; h < Math.min(aoa.length, 6); h++) {
+              var head = aoa[h].map(function (x) { return String(x).replace(/\s/g, ""); });
+              var ix = function (n) { return head.indexOf(n); };
+              if (ix("고지년월") < 0 || ix("산출보험료") < 0 || ix("요양산출보험료") < 0) continue;
+              var I = { ym: ix("고지년월"), no: ix("증번호"), name: ix("성명"), base: ix("산출보험료"), adj: ix("정산금액"), from: ix("시작월"), ye: ix("연말정산"),
+                lbase: ix("요양산출보험료"), ladj: ix("요양정산보험료"), lfrom: ix("요양시작월"), lye: ix("요양연말정산보험료"), lost: ix("상실일") };
+              for (var r = h + 1; r < aoa.length; r++) {
+                var a = aoa[r], ym = String(a[I.ym]).replace(/\D/g, "");
+                if (ym.length < 6 || !a[I.name]) continue;
+                var n = function (k) { var v = I[k] < 0 ? 0 : parseFloat(String(a[I[k]]).replace(/[^0-9.\-]/g, "")); return isNaN(v) ? 0 : v; };
+                rows.push({ y: +ym.slice(0, 4), m: +ym.slice(4, 6), name: String(a[I.name]).trim(), no: String(I.no < 0 ? "" : a[I.no]).replace(/\D/g, "").slice(-4),
+                  base: n("base"), adj: n("adj"), from: String(I.from < 0 ? "" : a[I.from]).replace(/\D/g, "").slice(0, 4), ye: n("ye"),
+                  lbase: n("lbase"), ladj: n("ladj"), lfrom: String(I.lfrom < 0 ? "" : a[I.lfrom]).replace(/\D/g, "").slice(0, 4), lye: n("lye"),
+                  lost: String(I.lost < 0 ? "" : a[I.lost]).replace(/\D/g, "") });
+              }
+              break;
+            }
+          });
+        } catch (e) {}
+        if (--left === 0) done(rows);
+      };
+      rd.readAsArrayBuffer(file);
+    });
+  }
+  function hiFill(S, rows) {  /* 고른 사람의 행을 월별 칸에 채워요 */
+    var g = hiEmpty(), Y = S.year;
+    rows.forEach(function (r) {
+      if (r.y !== Y) return;
+      var i = r.m - 1;
+      [["hi", r.base, r.adj, r.from, r.ye], ["ltc", r.lbase, r.ladj, r.lfrom, r.lye]].forEach(function (k) {
+        var c = g[k[0]][i]; c[0] += k[1];
+        var fy = +k[3] || Y;
+        if (k[2]) { if (fy >= Y) c[1] += k[2]; else if (fy === Y - 1) c[2] += k[2]; else c[3] += k[2]; }
+        if (k[4]) c[2] += k[4];  /* 연말정산 칸은 전년도분 */
+      });
+      if (r.lost && +r.lost.slice(0, 4) === Y) S.out = +r.lost.slice(4, 6);
+    });
+    S.grid = g;
+  }
+  function hiView(R) {
+    var S = hiState(), Y = S.year, g = S.grid || hiEmpty();
+    var hdr = ["고지내역", "정산(" + Y + ")", "연말정산(" + (Y - 1) + ")", "연말정산(" + (Y - 2) + ")"];
+    var names = Object.keys(S.people);
+    var tbl = '<div class="cl-table-wrap"><table class="cl-table hi-grid"><thead><tr><th rowspan="2">월</th>' + HI_COLS.map(function (c) { return '<th colspan="4" class="hi-' + c[0] + '">' + c[1] + "</th>"; }).join("") + "</tr><tr>" +
+      HI_COLS.map(function (c) { return hdr.map(function (h) { return '<th class="hi-' + c[0] + '">' + h + "</th>"; }).join(""); }).join("") + "</tr></thead><tbody>";
+    var sum = { hi: [0, 0, 0, 0], ltc: [0, 0, 0, 0] };
+    for (var m = 0; m < 12; m++) {
+      tbl += "<tr" + (m + 1 === S.out ? ' class="hi-out"' : "") + "><td>" + (m + 1) + "월</td>";
+      HI_COLS.forEach(function (c) { for (var j = 0; j < 4; j++) { var v = g[c[0]][m][j]; sum[c[0]][j] += v; tbl += '<td><input class="hi-in" data-k="' + c[0] + '" data-m="' + m + '" data-j="' + j + '" value="' + (v ? v.toLocaleString("ko-KR") : "") + '" inputmode="numeric" aria-label="' + (m + 1) + "월 " + c[1] + " " + hdr[j] + '"></td>'; } });
+      tbl += "</tr>";
+    }
+    tbl += '<tr class="pr-tot"><td>합계</td>' + HI_COLS.map(function (c) { return sum[c[0]].map(function (v) { return "<td>" + won(v) + "</td>"; }).join(""); }).join("") + "</tr></tbody></table></div>";
+    var paid = {}, outBill = {}, need = {}, apply = {};
+    HI_COLS.forEach(function (c) {
+      var k = c[0]; paid[k] = sum[k].reduce(function (a, b) { return a + b; }, 0);
+      need[k] = paid[k] + (S.adj[k] || 0);
+      outBill[k] = g[k][S.out - 1][0];
+      apply[k] = outBill[k] + (S.adj[k] || 0) + (S.rest[k] || 0);
+    });
+    function inp(kind, k) { var v = S[kind][k]; return '<input class="hi-adj" data-kind="' + kind + '" data-k="' + k + '" value="' + (v ? v.toLocaleString("ko-KR") : "") + '" inputmode="numeric" placeholder="0">'; }
+    function signed(v) { return v < 0 ? "(" + won(-v) + ")" : won(v); }
+    return '<section class="card"><div class="ce-grid">' +
+      '<label class="ce-f"><span>정산 연도</span><input id="hiYear" inputmode="numeric" value="' + Y + '"></label>' +
+      '<label class="ce-f"><span>퇴사월</span><select id="hiOut">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (m) { return "<option" + (m === S.out ? " selected" : "") + ">" + m + "</option>"; }).join("") + "</select></label>" +
+      '<label class="ce-f"><span>건강보험 고지내역 파일 (여러 개 가능)</span><input type="file" id="hiFiles" accept=".xlsx,.xls" multiple><small class="muted">달마다 받은 파일을 한꺼번에 골라도 돼요. 4대보험 인별 고지내역의 \'건강보험\' 시트도 읽어요.</small></label>' +
+      (names.length ? '<label class="ce-f"><span>정산할 사람</span><select id="hiPick"><option value="">고르기</option>' + names.map(function (n) { return '<option value="' + esc(n) + '"' + (n === S.pick ? " selected" : "") + ">" + esc(n) + "</option>"; }).join("") + "</select><small class=\"muted\">이름이 같으면 증번호 끝 4자리로 나눠 보여요.</small></label>" : "") +
+      '</div><p class="muted pr-note" id="hiMsg" role="status">파일은 이 PC 브라우저 안에서만 읽어요. 인터넷으로 보내지 않고, 주민등록번호 칸은 읽지 않아요. 창을 닫으면 사라져요.</p></section>' +
+      '<section class="card"><p class="muted" style="margin-top:0">파일로 채운 뒤에도 모든 칸을 고칠 수 있어요. 환급·차감은 음수(-73490)로 넣어요. 퇴사월 줄은 노랗게 보여요.</p>' + tbl +
+      '<div class="hi-bottom"><div><h3>납부 보험료 정산</h3><table class="cl-table pr-table"><thead><tr><th></th><th>건강보험</th><th>장기요양</th></tr></thead><tbody>' +
+      "<tr><td>납부한 보험료<br><small class=\"muted\">월별 고지내역·정산 합계</small></td><td>" + won(paid.hi) + "</td><td>" + won(paid.ltc) + "</td></tr>" +
+      "<tr><td>정산금액<br><small class=\"muted\">공단 퇴직정산 현황의 금액</small></td><td>" + inp("adj", "hi") + "</td><td>" + inp("adj", "ltc") + "</td></tr>" +
+      '<tr class="pr-tot"><td>납부할 보험료</td><td>' + won(need.hi) + "</td><td>" + won(need.ltc) + "</td></tr></tbody></table></div>" +
+      "<div><h3>퇴사월 최종 반영</h3><table class=\"cl-table pr-table\"><thead><tr><th></th><th>건강보험</th><th>장기요양</th></tr></thead><tbody>" +
+      "<tr><td>" + Y + "/" + S.out + " 고지금액</td><td>" + won(outBill.hi) + "</td><td>" + won(outBill.ltc) + "</td></tr>" +
+      "<tr><td>정산금</td><td>" + signed(S.adj.hi || 0) + "</td><td>" + signed(S.adj.ltc || 0) + "</td></tr>" +
+      "<tr><td>잔여 분할금</td><td>" + inp("rest", "hi") + "</td><td>" + inp("rest", "ltc") + "</td></tr>" +
+      '<tr class="pr-tot"><td>' + Y + "/" + S.out + " 적용할 금액</td><td>" + signed(apply.hi) + "</td><td>" + signed(apply.ltc) + "</td></tr></tbody></table>" +
+      '<p class="muted pr-note">적용할 금액 = 퇴사월 고지금액 + 정산금 + 잔여 분할금. 퇴사월 급여에서 공제(음수면 돌려줌)할 건강·장기요양 보험료예요.</p></div></div>' + prPrintBtn() + "</section>";
+  }
+  function hiBind(R) {
+    var S = hiState(), redraw = function () { var y = window.scrollY; app.querySelector("#hiBox").innerHTML = hiView(R); hiBind(R); window.scrollTo(0, y); };
+    document.getElementById("hiYear").onchange = function () { S.year = parseInt(this.value, 10) || S.year; if (S.pick) hiFill(S, S.people[S.pick]); redraw(); };
+    document.getElementById("hiOut").onchange = function () { S.out = +this.value; redraw(); };
+    var pk = document.getElementById("hiPick");
+    if (pk) pk.onchange = function () { S.pick = this.value; if (S.pick) hiFill(S, S.people[S.pick]); else S.grid = null; redraw(); };
+    document.getElementById("hiFiles").onchange = function () {
+      var files = this.files, msg = document.getElementById("hiMsg");
+      msg.textContent = "읽는 중…";
+      loadXlsx(function (ok) {
+        if (!ok) { msg.textContent = "엑셀 읽기 도구를 불러오지 못했어요."; return; }
+        hiReadFiles(files, function (rows) {
+          if (!rows.length) { msg.textContent = "건강보험 고지내역 칸(고지년월·산출보험료·요양산출보험료)을 찾지 못했어요. 공단 EDI에서 받은 엑셀인지 확인해 주세요."; return; }
+          var byName = {}, cnt = {};
+          rows.forEach(function (r) { (cnt[r.name] = cnt[r.name] || {})[r.no] = 1; });
+          rows.forEach(function (r) { var key = Object.keys(cnt[r.name]).length > 1 ? r.name + " (증번호 …" + r.no + ")" : r.name; (byName[key] = byName[key] || []).push(r); });
+          S.people = byName; S.pick = ""; S.grid = null;
+          var ys = rows.map(function (r) { return r.y; }); S.year = Math.max.apply(null, ys);
+          redraw();
+          document.getElementById("hiMsg").textContent = files.length + "개 파일에서 " + Object.keys(byName).length + "명을 찾았어요. 정산할 사람을 골라 주세요.";
+        });
+      });
+    };
+    app.querySelectorAll(".hi-in").forEach(function (i) {
+      i.onchange = function () { if (!S.grid) S.grid = hiEmpty(); S.grid[i.dataset.k][+i.dataset.m][+i.dataset.j] = parseFloat(i.value.replace(/[^0-9.\-]/g, "")) || 0; redraw(); };
+    });
+    app.querySelectorAll(".hi-adj").forEach(function (i) {
+      i.onchange = function () { S[i.dataset.kind][i.dataset.k] = parseFloat(i.value.replace(/[^0-9.\-]/g, "")) || 0; redraw(); };
+    });
+  }
+
+  function prPrintBtn() { return '<div class="ce-actions pr-noprint"><button class="btn ghost sm" type="button" data-prprint>🖨 PDF로 저장 · 인쇄</button><span class="muted" style="font-size:13px">인쇄 창에서 \'PDF로 저장\'을 고르면 돼요.</span></div>'; }
+  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("[data-prprint]")) window.print(); });
   function viewPayroll() {
     var R = prRates(), tab = viewPayroll.tab || "net";
+    if (tab === "n2g" || tab === "net") viewPayroll.mode = tab === "n2g" ? "n2g" : "g2n";
+    var tabOn = tab; if (tab === "n2g") tab = "net";
     function f(label, id, v, hint, attrs) { return '<label class="ce-f"><span>' + label + '</span><input id="' + id + '" inputmode="decimal" value="' + esc(v) + '"' + (attrs || "") + ">" + (hint ? '<small class="muted">' + hint + "</small>" : "") + "</label>"; }
     function sel(label, id, opts, v, hint) { return '<label class="ce-f"><span>' + label + '</span><select id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(v) ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>" + (hint ? '<small class="muted">' + hint + "</small>" : "") + "</label>"; }
-    var tabs = '<div class="pr-tabs" role="tablist">' + [["net", "세후 ↔ 세전 · 4대보험"], ["hour", "주휴수당 · 연장근로수당"], ["rate", "요율"]].map(function (t) {
-      return '<button class="btn ' + (tab === t[0] ? "" : "ghost") + '" type="button" role="tab" aria-selected="' + (tab === t[0]) + '" data-prtab="' + t[0] + '">' + t[1] + "</button>";
+    var tabs = '<div class="pr-tabs" role="tablist">' + [["net", "세전 → 4대보험·세금"], ["n2g", "세후 → 세전"], ["pack", "포괄임금 분해"], ["wage", "시급 → 주급·월급"], ["hour", "주휴수당 · 연장근로수당"], ["hi", "건강보험 퇴직정산"], ["rate", "요율"]].map(function (t) {
+      return '<button class="btn ' + (tabOn === t[0] ? "" : "ghost") + '" type="button" role="tab" aria-selected="' + (tabOn === t[0]) + '" data-prtab="' + t[0] + '">' + t[1] + "</button>";
     }).join("") + "</div>";
     var body = "";
     if (tab === "net") {
       body = '<section class="card"><div class="ce-grid">' +
-        sel("계산 방향", "prMode", [["g2n", "세전 월급 → 세후"], ["n2g", "세후 목표액 → 세전"]], viewPayroll.mode || "g2n") +
+        '<input type="hidden" id="prMode" value="' + (viewPayroll.mode || "g2n") + '">' +
         f(viewPayroll.mode === "n2g" ? "세후 목표 금액(월)" : "세전 월급(비과세 포함)", "prAmt", viewPayroll.amt || "3,000,000") +
         f("식대(비과세)", "prMeal", viewPayroll.meal || "200,000", "월 20만 원까지 비과세") +
         f("자가운전보조금(비과세)", "prCar", viewPayroll.car || "0", "월 20만 원까지 비과세") +
@@ -1413,6 +1548,23 @@ function main() {
         f("소득세 직접 넣기(선택)", "prTax", viewPayroll.tax || "", "간이세액표 금액을 넣으면 그 금액으로 계산", ' placeholder="비우면 근사치로 계산"') +
         '</div><p class="muted pr-note">4대보험은 비과세를 뺀 금액을 기준으로 하고, 보험료는 10원 미만을 버려요. 소득세는 국세청 근로소득 간이세액표(2026.3.1 파일)에서 비과세를 뺀 월급여액·공제대상가족 수로 찾고, 8~20세 자녀 공제를 뺀 뒤 원천징수 비율을 곱해요. 월 1,000만 원 초과는 표 아래 계산식을 따라요.</p></section>' +
         '<div id="prOut"></div>';
+    } else if (tab === "pack") {
+      body = '<section class="card"><div class="ce-grid">' +
+        sel("입력 기준", "pkBase", [["year", "연봉"], ["month", "월급"]], viewPayroll.pb || "year") +
+        f(viewPayroll.pb === "month" ? "월급(원)" : "연봉(원)", "pkAmt", viewPayroll.pa || (viewPayroll.pb === "month" ? "3,000,000" : "36,000,000")) +
+        f("1일 근로시간", "pkDay", viewPayroll.pd || "8", "휴게시간 뺀 실근로시간") +
+        f("주 근로일수", "pkDays", viewPayroll.pw || "5") +
+        f("월 야간근로시간(약정)", "pkNight", viewPayroll.pn || "0", "약정한 고정 야간근로가 있을 때만") +
+        f("월 휴일근로시간(약정)", "pkHol", viewPayroll.ph || "0", "약정한 고정 휴일근로가 있을 때만") +
+        '</div><p class="muted pr-note">통상시급이 최저임금 아래로 내려가지 않는 범위에서 고정 연장근로시간을 가장 많이 잡아요(법정 한도 월 52시간). 상시근로자 5인 이상 사업장 기준이에요.</p></section><div id="pkOut"></div>';
+    } else if (tab === "wage") {
+      body = '<section class="card"><div class="ce-grid">' +
+        f("시급(원)", "wgAmt", viewPayroll.wa || String(R.minWage.toLocaleString("ko-KR")), "2026년 최저시급 " + won(R.minWage)) +
+        f("1일 근로시간", "wgDay", viewPayroll.wd || "8", "휴게시간 뺀 실근로시간(7.5처럼 소수점 가능)") +
+        f("주 근로일수", "wgDays", viewPayroll.ww || "5") +
+        '</div></section><div id="wgOut"></div>';
+    } else if (tab === "hi") {
+      body = '<div id="hiBox">' + hiView(R) + "</div>";
     } else if (tab === "hour") {
       body = '<section class="card"><div class="ce-grid">' +
         sel("임금 기준", "hrBase", [["month", "월급(통상임금 합계)"], ["hour", "시급"]], viewPayroll.hb || "month") +
@@ -1432,7 +1584,7 @@ function main() {
         '<p class="muted pr-note">고용안정·직업능력개발 요율은 150인 미만 0.25%, 150인 이상 우선지원대상기업 0.45%, 150~1000인 미만 0.65%, 1000인 이상·국가기관 0.85%예요.</p></section>';
     }
     app.innerHTML = '<h1 class="page-title">급여 및 4대보험 계산기</h1><p class="page-sub">입력한 숫자는 저장하지 않고 이 화면에서만 계산해요.</p>' + tabs + body;
-    app.querySelectorAll("[data-prtab]").forEach(function (b) { b.onclick = function () { viewPayroll.tab = b.dataset.prtab; viewPayroll(); }; });
+    app.querySelectorAll("[data-prtab]").forEach(function (b) { b.onclick = function () { if ((b.dataset.prtab === "n2g") !== (viewPayroll.tab === "n2g")) viewPayroll.amt = ""; viewPayroll.tab = b.dataset.prtab; viewPayroll(); }; });
     function keep(map) { Object.keys(map).forEach(function (k) { var el = document.getElementById(map[k]); if (el) viewPayroll[k] = el.value; }); }
 
     if (tab === "net") {
@@ -1455,9 +1607,8 @@ function main() {
           "<tr><td>소득세</td><td>" + won(r.it) + "</td><td>-</td><td>" + (o.manualTax > 0 ? "직접 넣은 금액" : (window.GANYI ? "간이세액표(" + esc(window.GANYI.source.replace(/^.*, /, "").replace(" 파일", "")) + ") · " : "간이세액표 근사 · ") + o.ratio + "%") + "</td></tr>" +
           "<tr><td>지방소득세</td><td>" + won(r.lt) + "</td><td>-</td><td>소득세 × 10%</td></tr>" +
           '<tr class="pr-tot"><td>합계</td><td>' + won(r.gross - r.net) + "</td><td>" + won(coTot) + "</td><td>회사 총 인건비 " + won(r.gross + coTot) + "</td></tr>" +
-          "</tbody></table></div><p class=\"muted pr-note\">비과세 " + won(r.nt) + "은 4대보험·소득세 기준에서 빠져요.</p></section>";
+          "</tbody></table></div><p class=\"muted pr-note\">비과세 " + won(r.nt) + "은 4대보험·소득세 기준에서 빠져요.</p>" + prPrintBtn() + "</section>";
       };
-      app.querySelectorAll("#prMode").forEach(function (s) { s.onchange = function () { keep({ mode: "prMode" }); viewPayroll.amt = ""; viewPayroll(); }; });
       app.querySelectorAll(".card input, .card select").forEach(function (i) { if (i.id !== "prMode") i.addEventListener("input", calc); });
       loadGanyi(calc);
     } else if (tab === "hour") {
@@ -1481,11 +1632,58 @@ function main() {
           "<tr><td>휴일근로(8시간 이내)</td><td>" + h1 + "</td><td>" + m + "배</td><td>" + won(pay.h1) + "</td></tr>" +
           "<tr><td>휴일근로(8시간 초과)</td><td>" + h2 + "</td><td>" + (five ? 2 : 1) + "배</td><td>" + won(pay.h2) + "</td></tr>" +
           '<tr class="pr-tot"><td>합계</td><td></td><td></td><td>' + won(tot) + "</td></tr></tbody></table></div>" +
-          '<p class="muted pr-note">주휴시간 = 주 소정근로시간 ÷ 40 × 8 (최대 8시간). 월 유급 기준시간 = (주 소정근로시간 + 주휴시간) × 365 ÷ 7 ÷ 12를 반올림 → 주 40시간이면 209시간. 통상시급 = 월 통상임금 ÷ 월 유급 기준시간. 근로기준법 제55조·제56조, 같은 법 시행령 제6조 기준이에요. 금액은 원 미만 반올림했어요.</p></section>';
+          '<p class="muted pr-note">주휴시간 = 주 소정근로시간 ÷ 40 × 8 (최대 8시간). 월 유급 기준시간 = (주 소정근로시간 + 주휴시간) × 365 ÷ 7 ÷ 12를 반올림 → 주 40시간이면 209시간. 통상시급 = 월 통상임금 ÷ 월 유급 기준시간. 근로기준법 제55조·제56조, 같은 법 시행령 제6조 기준이에요. 금액은 원 미만 반올림했어요.</p>' + prPrintBtn() + "</section>";
       };
       document.getElementById("hrBase").onchange = function () { keep({ hb: "hrBase" }); viewPayroll.ha = ""; viewPayroll(); };
       app.querySelectorAll(".card input, .card select").forEach(function (i) { if (i.id !== "hrBase") i.addEventListener("input", calcH); });
       calcH();
+    } else if (tab === "pack") {
+      var calcP = function () {
+        keep({ pb: "pkBase", pa: "pkAmt", pd: "pkDay", pw: "pkDays", pn: "pkNight", ph: "pkHol" });
+        var M = num("pkAmt") / (document.getElementById("pkBase").value === "year" ? 12 : 1);
+        var week = num("pkDay") * num("pkDays"), reg = Math.min(week, 40), juhu = reg >= 15 ? Math.min(reg / 40 * 8, 8) : 0;
+        var base = Math.round((reg + juhu) * 365 / 7 / 12), N = num("pkNight"), H = num("pkHol"), w = R.minWage;
+        var out = document.getElementById("pkOut"); if (M <= 0 || base <= 0) { out.innerHTML = ""; return; }
+        var room = M / w - base - N * 0.5 - H * 1.5, ot = Math.min(Math.max(Math.floor(room / 1.5 * 100) / 100, 0), 52);
+        var unit = base + ot * 1.5 + N * 0.5 + H * 1.5, hourly = M / unit;
+        var pOt = Math.ceil(hourly * ot * 1.5), pN = Math.ceil(hourly * N * 0.5), pH = Math.ceil(hourly * H * 1.5), basic = Math.round(M) - pOt - pN - pH;
+        var weekOt = Math.floor(ot / (365 / 7 / 12) * 100) / 100;
+        out.innerHTML = (room < 0 ? '<div class="card ask-form"><b>이 월급으로는 소정근로시간만으로도 최저임금(' + won(w) + ')에 못 미쳐요.</b><span class="muted">고정 연장근로를 넣을 수 없어요.</span></div>' : "") +
+          '<section class="card pr-sum"><div><span class="muted">월 급여</span><b>' + won(M) + '</b></div><div><span class="muted">통상시급</span><b>' + won(Math.floor(hourly)) + '</b></div><div class="pr-big"><span class="muted">최대 고정 연장근로</span><b>월 ' + ot + "시간</b></div>" +
+          '<p class="muted" style="grid-column:1/-1;margin:0">주 ' + weekOt + "시간 · " + (ot >= 52 ? "법정 한도(월 52시간)에 닿았어요." : "통상시급이 최저임금 " + won(w) + "이 되는 지점이에요.") + "</p></section>" +
+          '<section class="card"><div class="cl-table-wrap"><table class="cl-table pr-table"><thead><tr><th>임금 항목</th><th>월 금액</th><th>산식</th></tr></thead><tbody>' +
+          "<tr><td>기본급</td><td>" + won(basic) + "</td><td>월 급여 − 수당 합계 (" + base + "시간분)</td></tr>" +
+          "<tr><td>고정 연장근로수당</td><td>" + won(pOt) + "</td><td>통상시급 × " + ot + "시간 × 1.5</td></tr>" +
+          (N ? "<tr><td>고정 야간근로수당</td><td>" + won(pN) + "</td><td>통상시급 × " + N + "시간 × 0.5</td></tr>" : "") +
+          (H ? "<tr><td>고정 휴일근로수당</td><td>" + won(pH) + "</td><td>통상시급 × " + H + "시간 × 1.5</td></tr>" : "") +
+          '<tr class="pr-tot"><td>합계</td><td>' + won(M) + "</td><td></td></tr></tbody></table></div>" +
+          '<p class="muted pr-note">월 소정근로시간 = (주 소정근로 + 주휴시간) × 365 ÷ 7 ÷ 12 반올림 → 주 40시간이면 209시간. 통상시급 = 월 급여 ÷ (소정근로 + 연장 × 1.5 + 야간 × 0.5 + 휴일 × 1.5). 연장시간은 소수점 둘째 자리에서 버려서 통상시급이 최저임금 밑으로 가지 않게 했고, 수당은 원 단위 올림, 기본급은 나머지예요. 근로계약서에 고정 연장시간과 수당을 따로 적어야 포괄임금 약정으로 인정받기 쉬워요.</p>' + prPrintBtn() + "</section>";
+      };
+      document.getElementById("pkBase").onchange = function () { keep({ pb: "pkBase" }); viewPayroll.pa = ""; viewPayroll(); };
+      app.querySelectorAll(".card input, .card select").forEach(function (i) { if (i.id !== "pkBase") i.addEventListener("input", calcP); });
+      calcP();
+    } else if (tab === "wage") {
+      var calcW = function () {
+        keep({ wa: "wgAmt", wd: "wgDay", ww: "wgDays" });
+        var h = num("wgAmt"), d = num("wgDay"), n = num("wgDays"), week = d * n, reg = Math.min(week, 40);
+        var juhu = reg >= 15 ? Math.min(reg / 40 * 8, 8) : 0, mH = Math.round((reg + juhu) * 365 / 7 / 12), wp = h * (reg + juhu), mp = h * mH;
+        var out = document.getElementById("wgOut"); if (h <= 0 || week <= 0) { out.innerHTML = ""; return; }
+        out.innerHTML = (h < R.minWage ? '<div class="card ask-form"><b>시급이 2026년 최저임금 ' + won(R.minWage) + "보다 낮아요.</b></div>" : "") +
+          (week > 40 || d > 8 ? '<div class="card ask-form"><b>1일 8시간 또는 주 40시간을 넘는 시간은 연장근로(1.5배)예요.</b><span class="muted">아래는 주 40시간까지만 계산했어요. 넘는 시간은 \'주휴수당 · 연장근로수당\' 탭에서 계산해 주세요.</span></div>' : "") +
+          '<section class="card pr-sum"><div><span class="muted">주급 (주휴 포함)</span><b>' + won(wp) + '</b></div><div class="pr-big"><span class="muted">월급 환산 (주휴 포함)</span><b>' + won(mp) + '</b></div><div><span class="muted">연봉 환산</span><b>' + won(mp * 12) + "</b></div></section>" +
+          '<section class="card"><div class="cl-table-wrap"><table class="cl-table pr-table"><thead><tr><th>구분</th><th>금액·시간</th><th>산식</th></tr></thead><tbody>' +
+          "<tr><td>주 소정근로시간</td><td>" + reg + "시간</td><td>" + d + "시간 × " + n + "일" + (week > 40 ? " (40시간까지)" : "") + "</td></tr>" +
+          "<tr><td>주휴시간</td><td>" + Math.round(juhu * 100) / 100 + "시간</td><td>" + (reg >= 15 ? "주 " + reg + "시간 ÷ 40 × 8" : "주 15시간 미만이라 없음") + "</td></tr>" +
+          "<tr><td>주급</td><td>" + won(wp) + "</td><td>" + won(h) + " × " + Math.round((reg + juhu) * 100) / 100 + "시간</td></tr>" +
+          "<tr><td>월 환산시간</td><td>" + mH + "시간</td><td>주 " + Math.round((reg + juhu) * 100) / 100 + "시간 × 365 ÷ 7 ÷ 12 반올림</td></tr>" +
+          "<tr><td>월급</td><td>" + won(mp) + "</td><td>" + won(h) + " × " + mH + "시간</td></tr>" +
+          "<tr><td>연봉 환산</td><td>" + won(mp * 12) + "</td><td>월급 × 12</td></tr></tbody></table></div>" +
+          '<p class="muted pr-note">주휴수당은 1주 소정근로 15시간 이상이고 그 주 소정근로일을 개근했을 때 생겨요(근로기준법 제55조, 같은 법 시행령 제30조).</p>' + prPrintBtn() + "</section>";
+      };
+      app.querySelectorAll(".card input").forEach(function (i) { i.addEventListener("input", calcW); });
+      calcW();
+    } else if (tab === "hi") {
+      hiBind(R);
     } else {
       document.getElementById("rtSave").onclick = function () {
         var o = {}; Object.keys(PR_DEF).forEach(function (k) { o[k] = num("rt_" + k); });

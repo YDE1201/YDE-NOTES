@@ -311,3 +311,18 @@ details.client p{margin:4px 0 0}
 .pr-table td:nth-child(2), .pr-table td:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
 .pr-table tr.pr-tot td { font-weight: 700; background: var(--surface-2); }
 .pr-note { font-size: 13px; margin: 10px 0 0; }
+@media print {
+  .pr-tabs, .pr-noprint, .page-sub { display: none !important; }
+  #app .card { box-shadow: none; break-inside: avoid; }
+}
+/* 건강보험 퇴직정산 */
+.hi-grid th, .hi-grid td { padding: 4px 6px; text-align: right; }
+.hi-grid td:first-child, .hi-grid th:first-child { text-align: left; }
+.hi-grid th.hi-hi { background: var(--accent-soft); }
+.hi-grid th.hi-ltc { background: var(--surface-2); }
+.hi-in, .hi-adj { width: 96px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; text-align: right; font-variant-numeric: tabular-nums; }
+.hi-grid tr.hi-out td { background: #fff6cc; }
+:root[data-theme="dark"] .hi-grid tr.hi-out td { background: #4a4020; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hi-grid tr.hi-out td { background: #4a4020; } }
+.hi-bottom { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-top: 18px; }
+.hi-bottom h3 { margin: 0 0 8px; font-size: 16px; }
