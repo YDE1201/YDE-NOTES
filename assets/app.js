@@ -457,6 +457,7 @@ function main() {
         tile("#/dict", "📖", "나의 세무 사전", "블로그 주제마다 조문과 실무 포인트를 덧붙였어요.") +
       '</div><h2 class="section-h">🗂 업무 도구</h2><div class="grid">' +
         tile("#/clients", "📊", "거래처 현황", "신고 업무 현황과 거래처 정보를 PC에서 관리해요.") +
+        tile("#/collect", "📥", "자료 자동 수집", "거래처 폴더에 모인 홈택스 자료를 거래처·기간별로 보고 바로 열어요.") +
         tile("#/payroll", "💰", "급여 및 4대보험 계산기", "세후·세전 역산, 4대보험, 주휴·연장근로수당을 계산해요.") +
         tile("#/calculator", "🧮", "계산기 · 만들 기능", "만들 예정인 계산기를 모아 뒀어요.", true) +
       "</div>";
@@ -484,7 +485,7 @@ function main() {
   function studyTabs(cur) {
     return '<div class="study-tabs" role="tablist" aria-label="세무 공부">' + [["lectures", "#/lectures", "📘 강의 요약"], ["search", "#/search", "🔎 검색"], ["dict", "#/dict", "📖 나의 세무 사전"]].map(function (t) {
       return '<a role="tab" class="chip' + (t[0] === cur ? " on" : "") + '" aria-selected="' + (t[0] === cur) + '" href="' + t[1] + '">' + t[2] + "</a>";
-    }).join("") + "</div>";
+    }).join("") + '<a class="chip" href="https://claude.ai/artifact/BozdmExwUqPrC526bARYzG" target="_blank" rel="noopener">✍ 내 질문함 ↗</a></div>';
   }
   var lecCat = "", lecOpen = {};
   function viewLectures() {
@@ -1044,8 +1045,7 @@ function main() {
         ' <span class="muted">' + (t.deadline.getMonth() + 1) + "/" + t.deadline.getDate() + " · " + dn + "/" + t.targets.length + (all ? " 완료 ✓" : "") + "</span></a>";
     }).join("");
     var cards = tasks.filter(function (t) { return dday(t.deadline, today) >= -45 && dday(t.deadline, today) <= 90; }).map(function (t) {
-      var dn = doneOf(t), byM = {};
-      t.targets.forEach(function (c) { var mg = mgrOf(c, t.mgr); (byM[mg] = byM[mg] || { n: 0, d: 0 }).n++; if (dn[c.id]) byM[mg].d++; });
+      var dn = doneOf(t);
       var tot = t.targets.length, td = t.targets.filter(function (c) { return dn[c.id]; }).length;
       function bar(lbl, d, n, strong) {
         var pct = n ? Math.round(d / n * 100) : 0;
@@ -1054,15 +1054,14 @@ function main() {
       var dd = dday(t.deadline, today);
       return '<section class="card tk" id="task-' + esc(t.id) + '"><h3>' + esc(t.group) + ' <span class="muted">' + esc(t.label) + "</span></h3>" +
         '<p class="muted tk-due">기한 ' + ymd(t.deadline) + " · " + (dd >= 0 ? "D-" + dd : (td < tot ? "기한 " + (-dd) + "일 지남" : "끝남")) + "</p>" +
-        bar("전체", td, tot, true) + Object.keys(byM).sort().map(function (k) { return bar(k, byM[k].d, byM[k].n); }).join("") +
+        bar("전체", td, tot, true) +
         '<details class="tk-list"><summary>거래처별 체크</summary><ul>' + t.targets.map(function (c) {
-          return '<li><label><input type="checkbox" data-task="' + esc(t.id) + '" data-cid="' + esc(c.id) + '"' + (dn[c.id] ? " checked" : "") + "> " + esc(c.name) + ' <span class="muted">' + esc(mgrOf(c, t.mgr)) + "</span></label></li>";
+          return '<li><label><input type="checkbox" data-task="' + esc(t.id) + '" data-cid="' + esc(c.id) + '"' + (dn[c.id] ? " checked" : "") + "> " + esc(c.name) + "</label></li>";
         }).join("") + "</ul></details></section>";
     }).join("");
     var shown = list.filter(function (c) { return showGone || c.status !== "수임해지"; });
     var gone = list.filter(function (c) { return c.status === "수임해지"; }).length;
-    var cols = [["code", "코드"], ["name", "상호"], ["status", "수임상태"], ["kind", "수임구분"], ["bizno", "사업자번호"], ["type", "법인·개인"], ["vat", "과세유형"], ["fy", "결산월"], ["wht", "원천세"]]
-      .concat(MGR_FIELDS.map(function (f) { return ["mgr." + f[0], f[1] === "주담당" ? "주담당" : f[1] + "담당"]; }));
+    var cols = [["code", "코드"], ["name", "상호"], ["status", "수임상태"], ["kind", "수임구분"], ["bizno", "사업자번호"], ["type", "법인·개인"], ["vat", "과세유형"], ["fy", "결산월"], ["wht", "원천세"]];
     function cell(c, k) { return k.indexOf("mgr.") === 0 ? (c.mgr[k.slice(4)] || "") : (k === "fy" && c[k] ? c[k] + "월" : (c[k] || "")); }
     var needSetup = list.filter(function (c) { return !c.vat || !c.wht; }).length;
     app.innerHTML = '<h1 class="page-title">거래처 현황 <span class="muted" style="font-size:15px;font-weight:500">총 ' + (list.length - gone) + "곳" + (gone ? " (수임해지 " + gone + "곳 제외)" : "") + "</span></h1>" +
@@ -1822,6 +1821,103 @@ function main() {
     };
   }
 
+  /* ---------- 자료 자동 수집: 거래처 폴더에 모인 홈택스 자료 현황 ----------
+     원본: data/collected.js (tools/scan_collect.py 가 거래처 폴더를 훑어 만들어요, 이 PC에만 있음) */
+  var colState = { tab: "vat", q: "", year: "", per: "", onlyHave: false, gone: false };
+  function loadCollected(cb) {
+    if (window.COLLECTED) { cb(true); return; }
+    var sc = document.createElement("script");
+    sc.src = "data/collected.js?" + Date.now();
+    sc.onload = function () { cb(!!window.COLLECTED); };
+    sc.onerror = function () { cb(false); };
+    document.head.appendChild(sc);
+  }
+  function viewCollect() {
+    app.innerHTML = '<h1 class="page-title">자료 자동 수집</h1><p class="page-sub">불러오는 중이에요…</p>';
+    loadClients(function () { loadCollected(function (ok) {
+      if (!ok) {
+        app.innerHTML = '<h1 class="page-title">자료 자동 수집</h1>' +
+          '<div class="card placeholder"><b>이 화면은 내 PC의 곳간에서만 열려요.</b><p class="muted" style="margin:6px 0 0">거래처 자료 목록은 인터넷(휴대폰용 곳간)에 올리지 않아요. PC에서 바탕화면 \'숫자곳간(PC)\' 아이콘으로 열고, 처음 한 번은 \'나의 업무 노트\' 폴더의 <b>수집자료_새로고침.bat</b> 을 실행해 주세요.</p></div>';
+        return;
+      }
+      collectMain();
+    }); });
+  }
+  function collectMain() {
+    var C = window.COLLECTED, st = colState, items = C.items.slice();
+    var cl = window.CLIENTS ? allClients() : [];
+    var byCode = {}, byName = {};
+    Object.keys(C.clients).forEach(function (k) { byCode[k] = C.clients[k]; byName[String(C.clients[k].name).replace(/\s|\(주\)|㈜|주식회사/g, "")] = k; });
+    var rows = [], used = {};
+    cl.forEach(function (c) {
+      var k = c.code && byCode[c.code] ? c.code : byName[String(c.name).replace(/\s|\(주\)|㈜|주식회사/g, "")];
+      if (k) used[k] = 1;
+      rows.push({ code: c.code || k || "", name: c.name, type: c.type || "", vat: c.vat || "", status: c.status, id: c.id, col: k ? byCode[k] : null });
+    });
+    Object.keys(byCode).forEach(function (k) { if (!used[k]) rows.push({ code: k, name: byCode[k].name, type: "", vat: "", status: "", id: "", col: byCode[k] }); });
+    rows.sort(function (a, b) { return String(a.code || "~").localeCompare(String(b.code || "~")); });
+    /* 연도·기간 목록 */
+    var years = {}, now = new Date(), cy = now.getFullYear();
+    years[cy] = 1;
+    rows.forEach(function (r) { if (r.col) Object.keys(r.col.vat).forEach(function (k) { years[k.slice(0, 4)] = 1; }); });
+    var yl = Object.keys(years).sort().reverse(), PERS = ["1기 예정", "1기 확정", "2기 예정", "2기 확정"];
+    if (!st.year || !years[st.year]) {
+      var latest = "";
+      rows.forEach(function (r) { if (r.col) Object.keys(r.col.vat).forEach(function (k) { var kk = k.slice(0, 4) + PERS.indexOf(k.slice(5)); if (kk > latest) latest = kk; }); });
+      if (latest) { st.year = latest.slice(0, 4); st.per = PERS[+latest.slice(4)]; }
+      else { st.year = String(cy); st.per = PERS[Math.max(0, Math.floor(now.getMonth() / 3) - 1)] || PERS[0]; }
+    }
+    var key = st.year + "-" + st.per;
+    var hasEtc = rows.some(function (r) { var p = r.col && r.col.vat[key]; return p && p.items["99"]; });
+    if (hasEtc) items.push({ no: "99", label: "기타 파일" });
+    var q = st.q.toLowerCase().replace(/-/g, "");
+    var shown = rows.filter(function (r) {
+      if (!st.gone && r.status === "수임해지") return false;
+      if (q && [r.name, r.code].join(" ").toLowerCase().indexOf(q) === -1) return false;
+      if (st.onlyHave && !(r.col && r.col.vat[key])) return false;
+      return true;
+    });
+    var nO = 0, nNone = 0, nHave = 0;
+    shown.forEach(function (r) { var p = r.col && r.col.vat[key]; if (!p) return; nHave++; items.forEach(function (it) { if (p.items[it.no]) nO++; else if (p.none.indexOf(it.no) !== -1) nNone++; }); });
+    function cell(r, it) {
+      var p = r.col && r.col.vat[key];
+      if (!p) return '<td class="co-cell">-</td>';
+      var f = p.items[it.no];
+      if (f) return '<td class="co-cell co-o"><a href="' + esc(f[0].url) + '" target="_blank" rel="noopener" title="' + esc(f.map(function (x) { return x.name; }).join("\n")) + '">O' + (f.length > 1 ? "<small>×" + f.length + "</small>" : "") + "</a></td>";
+      if (p.none.indexOf(it.no) !== -1) return '<td class="co-cell co-none">없음</td>';
+      return '<td class="co-cell">-</td>';
+    }
+    var TABS = [["vat", "부가가치세 홈택스 자료"], ["corp", "법인세 홈택스 자료"], ["inc", "종소세 홈택스 자료"], ["ins", "4대보험 고지내역"]];
+    app.innerHTML = '<h1 class="page-title">자료 자동 수집</h1>' +
+      '<p class="page-sub">거래처 폴더에 모인 홈택스 자료를 거래처·기간별로 확인하고 바로 열어요. 칸의 O를 누르면 파일이, 상호를 누르면 그 거래처 폴더가 열려요.</p>' +
+      '<div class="co-tabs">' + TABS.map(function (t) { return t[0] === "vat" ? '<span class="co-tab on">' + t[1] + "</span>" : '<span class="co-tab off" title="준비 중">' + t[1] + ' <small>준비 중</small></span>'; }).join("") + "</div>" +
+      '<div class="card co-filter"><label>거래처 <input id="coQ" placeholder="상호 또는 코드" value="' + esc(st.q) + '"></label>' +
+      '<label>연도 <select id="coY">' + yl.map(function (y) { return "<option" + (y === st.year ? " selected" : "") + ">" + y + "</option>"; }).join("") + "</select></label>" +
+      '<label>기간 <select id="coP">' + PERS.map(function (p) { return "<option" + (p === st.per ? " selected" : "") + ">" + p + "</option>"; }).join("") + "</select></label>" +
+      '<label class="muted"><input type="checkbox" id="coHave"' + (st.onlyHave ? " checked" : "") + "> 자료 폴더 있는 곳만</label>" +
+      '<label class="muted"><input type="checkbox" id="coGone"' + (st.gone ? " checked" : "") + "> 수임해지 포함</label></div>" +
+      '<p class="muted co-sum">' + esc(st.year + "년 " + st.per) + " · 거래처 " + shown.length + "곳 · 자료 폴더 있는 곳 " + nHave + "곳 · O 받음 " + nO + " · 없음 " + nNone +
+      ' <span class="co-legend">O 받음 · 없음 = 조회했으나 자료 없음 · - 아직 안 함</span></p>' +
+      '<div class="co-wrap"><table class="co-table"><thead><tr><th>코드</th><th class="co-name">상호</th><th>법인·개인</th><th>과세유형</th><th>전체</th>' +
+      items.map(function (it) { return '<th class="co-h"><b>' + esc(it.no) + "</b><br>" + esc(it.label) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      (shown.map(function (r) {
+        var p = r.col && r.col.vat[key];
+        var nm = r.col ? '<a href="' + esc(r.col.folder) + '" target="_blank" rel="noopener" title="거래처 폴더 열기">' + esc(r.name) + "</a>" : esc(r.name) + ' <span class="muted">(폴더 없음)</span>';
+        return "<tr" + (r.status === "수임해지" ? ' class="gone"' : "") + "><td>" + esc(r.code) + '</td><td class="co-name">' + nm + "</td><td>" + esc(r.type) + "</td><td>" + esc(r.vat) + "</td>" +
+          "<td>" + (p ? '<a href="' + esc(p.folder) + '" target="_blank" rel="noopener">받기</a>' : '<span class="muted">-</span>') + "</td>" +
+          items.map(function (it) { return cell(r, it); }).join("") + "</tr>";
+      }).join("") || '<tr><td colspan="' + (5 + items.length) + '" class="muted">맞는 거래처가 없어요.</td></tr>') +
+      "</tbody></table></div>" +
+      '<p class="muted co-foot">목록 만든 때: ' + esc(C.built) + " · 훑은 폴더: " + esc(C.root) + (C.found ? "" : " <b>(폴더를 찾지 못했어요)</b>") +
+      "<br>새 자료를 넣은 뒤에는 '나의 업무 노트' 폴더의 <b>수집자료_새로고침.bat</b> 을 실행하면 표가 새로 채워져요. 자료가 없다고 확인된 항목은 그 기간 '홈택스 제공자료' 폴더의 _수집기록.json 으로 '없음'이 표시돼요.</p>";
+    function re() { collectMain(); }
+    document.getElementById("coQ").oninput = function () { st.q = this.value; var pos = this.selectionStart; re(); var e = document.getElementById("coQ"); e.focus(); try { e.setSelectionRange(pos, pos); } catch (x) {} };
+    document.getElementById("coY").onchange = function () { st.year = this.value; re(); };
+    document.getElementById("coP").onchange = function () { st.per = this.value; re(); };
+    document.getElementById("coHave").onchange = function () { st.onlyHave = this.checked; re(); };
+    document.getElementById("coGone").onchange = function () { st.gone = this.checked; re(); };
+  }
+
   /* ---------- 길 찾기(라우터) ---------- */
   function route() {
     var h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
@@ -1837,10 +1933,11 @@ function main() {
     else if (nav === "dict") { if (parts[1]) viewDictEntry(parts[1], parts[2]); else viewDict(); }
     else if (nav === "calculator") viewCalculator();
     else if (nav === "payroll") viewPayroll();
+    else if (nav === "collect") viewCollect();
     else if (nav === "ask") viewAsk();
     else { nav = "home"; viewHome(); }
     document.querySelectorAll(".sidenav a").forEach(function (a) { a.classList.toggle("active", a.dataset.nav === nav); });
-    var sg = document.querySelector(".nav-group"); if (sg) sg.classList.toggle("on", ["lectures", "search", "dict"].indexOf(nav) !== -1);
+    document.querySelectorAll(".nav-sec").forEach(function (sec) { sec.querySelector(".nav-group").classList.toggle("on", !!sec.querySelector('a[data-nav="' + nav + '"]')); });
     if (parts[0] !== "lecture") window.scrollTo(0, 0);
   }
 
@@ -1861,10 +1958,70 @@ function main() {
   topBtn.onclick = function () { window.scrollTo({ top: 0, behavior: "smooth" }); };
   document.body.appendChild(topBtn);
   window.addEventListener("scroll", function () { topBtn.classList.toggle("show", window.scrollY > 700); }, { passive: true });
+  /* 메뉴 순서: 묶음·항목을 ▲▼로 옮기고 이 기기 브라우저에 저장 */
+  var NAV_KEY = "nav-order", navEl = document.getElementById("sidenav"), NAV_DEFAULT = navEl.innerHTML;
+  function navSave() {
+    var o = { secs: [], items: {} };
+    navEl.querySelectorAll(".nav-sec").forEach(function (sec) {
+      o.secs.push(sec.dataset.sec);
+      o.items[sec.dataset.sec] = [].map.call(sec.querySelectorAll(".nav-items > a"), function (a) { return a.dataset.key; });
+    });
+    store(NAV_KEY, JSON.stringify(o));
+  }
+  function navMarks() {
+    navEl.querySelectorAll(".nav-mv").forEach(function (m) {
+      var el = m.parentNode.classList.contains("nav-group") ? m.parentNode.parentNode : m.parentNode;
+      var sib = function (d) { var e = el; do { e = d < 0 ? e.previousElementSibling : e.nextElementSibling; } while (e && e.tagName !== el.tagName); return e; };
+      m.children[0].disabled = !sib(-1) || !sib(-1).matches(".nav-sec, a.sub");
+      m.children[1].disabled = !sib(1) || !sib(1).matches(".nav-sec, a.sub");
+    });
+  }
+  function navApply() {
+    var o; try { o = JSON.parse(store(NAV_KEY) || "null"); } catch (e) { o = null; }
+    if (!o) return;
+    var foot = document.getElementById("navOrderBtn");
+    (o.secs || []).forEach(function (k) { var sec = navEl.querySelector('.nav-sec[data-sec="' + k + '"]'); if (sec) navEl.insertBefore(sec, foot); });
+    Object.keys(o.items || {}).forEach(function (k) {
+      var box = navEl.querySelector('.nav-sec[data-sec="' + k + '"] .nav-items');
+      if (!box) return;
+      var rest = [].filter.call(box.querySelectorAll(":scope > a"), function (a) { return o.items[k].indexOf(a.dataset.key) === -1; });
+      o.items[k].forEach(function (key) { var a = navEl.querySelector('.nav-items > a[data-key="' + key + '"]'); if (a) box.appendChild(a); });
+      rest.forEach(function (a) { box.appendChild(a); });  /* 새로 생긴 메뉴는 끝에 */
+    });
+  }
+  function navSetup() {
+    navEl.querySelectorAll(".nav-group, .nav-items > a").forEach(function (el) {
+      var m = document.createElement("span"); m.className = "nav-mv";
+      m.innerHTML = '<button type="button" aria-label="위로">▲</button><button type="button" aria-label="아래로">▼</button>';
+      m.onclick = function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var b = e.target.closest("button"); if (!b || b.disabled) return;
+        var it = el.classList.contains("nav-group") ? el.parentNode : el, up = b === m.children[0];
+        var t = up ? it.previousElementSibling : it.nextElementSibling;
+        while (t && !t.matches(".nav-sec, a.sub")) t = up ? t.previousElementSibling : t.nextElementSibling;
+        if (!t) return;
+        it.parentNode.insertBefore(it, up ? t : t.nextElementSibling);
+        navSave(); navMarks();
+      };
+      el.appendChild(m);
+    });
+    var rs = document.createElement("button"); rs.type = "button"; rs.className = "nav-reset"; rs.textContent = "처음 순서로 되돌리기";
+    rs.onclick = function () { store(NAV_KEY, ""); navEl.innerHTML = NAV_DEFAULT; navSetup(); document.body.classList.add("nav-edit"); document.getElementById("navOrderBtn").textContent = "✓ 순서 바꾸기 끝내기"; navMarks(); route(); footText(); };
+    navEl.insertBefore(rs, document.getElementById("navFoot"));
+    document.getElementById("navOrderBtn").onclick = function () {
+      var on = document.body.classList.toggle("nav-edit");
+      this.textContent = on ? "✓ 순서 바꾸기 끝내기" : "⇅ 메뉴 순서 바꾸기";
+      navMarks();
+    };
+    navMarks();
+  }
+  navEl.addEventListener("click", function (e) { if (document.body.classList.contains("nav-edit") && e.target.closest(".nav-items a") && !e.target.closest(".nav-mv")) e.preventDefault(); }, true);
+  navApply(); navSetup();
   document.getElementById("menuBtn").onclick = function () { document.body.classList.toggle("nav-open"); };
   document.getElementById("scrim").onclick = function () { document.body.classList.remove("nav-open"); };
-  document.getElementById("navFoot").textContent = USING_SAMPLE ? "예시 데이터로 보는 중" :
-    "요약본 " + LECTURES.filter(function (l) { return !l.stub; }).length + "개" + (META.built ? " · " + META.built + " 업데이트" : "") + (META.public ? " · 공개용" : "");
+  function footText() { document.getElementById("navFoot").textContent = USING_SAMPLE ? "예시 데이터로 보는 중" :
+    "요약본 " + LECTURES.filter(function (l) { return !l.stub; }).length + "개" + (META.built ? " · " + META.built + " 업데이트" : "") + (META.public ? " · 공개용" : ""); }
+  footText();
 
   if (!document.getElementById("stackCss")) {
     var st = document.createElement("style"); st.id = "stackCss"; st.textContent = STACK_CSS; document.head.appendChild(st);

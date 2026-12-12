@@ -21,15 +21,25 @@
 
 <nav class="sidenav" id="sidenav" aria-label="주 메뉴">
   <a href="#/" data-nav="home"><span class="ico">⌂</span>처음 화면</a>
-  <div class="nav-group"><span class="ico">📚</span>세무 공부</div>
-  <a class="sub" href="#/lectures" data-nav="lectures"><span class="ico">📘</span>강의 요약</a>
-  <a class="sub" href="#/search" data-nav="search"><span class="ico">🔎</span>검색</a>
-  <a class="sub" href="#/dict" data-nav="dict"><span class="ico">📖</span>나의 세무 사전</a>
-  <div class="nav-group"><span class="ico">🗂</span>업무 도구</div>
-  <a class="sub" href="https://claude.ai/artifact/BozdmExwUqPrC526bARYzG" target="_blank" rel="noopener"><span class="ico">✍</span>내 질문함 ↗</a>
-  <a class="sub" href="#/clients" data-nav="clients"><span class="ico">📊</span>거래처 현황</a>
-  <a class="sub" href="#/payroll" data-nav="payroll"><span class="ico">💰</span>급여 및 4대보험 계산기</a>
-  <a class="sub" href="#/calculator" data-nav="calculator"><span class="ico">🧮</span>계산기 · 만들 기능</a>
+  <div class="nav-sec" data-sec="study">
+    <div class="nav-group"><span class="ico">📚</span><span class="nav-gname">세무 공부</span></div>
+    <div class="nav-items">
+      <a class="sub" href="#/lectures" data-nav="lectures" data-key="lectures"><span class="ico">📘</span>강의 요약</a>
+      <a class="sub" href="#/search" data-nav="search" data-key="search"><span class="ico">🔎</span>검색</a>
+      <a class="sub" href="#/dict" data-nav="dict" data-key="dict"><span class="ico">📖</span>나의 세무 사전</a>
+      <a class="sub" href="https://claude.ai/artifact/BozdmExwUqPrC526bARYzG" target="_blank" rel="noopener" data-key="askbox"><span class="ico">✍</span>내 질문함 ↗</a>
+    </div>
+  </div>
+  <div class="nav-sec" data-sec="work">
+    <div class="nav-group"><span class="ico">🗂</span><span class="nav-gname">업무 도구</span></div>
+    <div class="nav-items">
+      <a class="sub" href="#/clients" data-nav="clients" data-key="clients"><span class="ico">📊</span>거래처 현황</a>
+      <a class="sub" href="#/collect" data-nav="collect" data-key="collect"><span class="ico">📥</span>자료 자동 수집</a>
+      <a class="sub" href="#/payroll" data-nav="payroll" data-key="payroll"><span class="ico">💰</span>급여 및 4대보험 계산기</a>
+      <a class="sub" href="#/calculator" data-nav="calculator" data-key="calculator"><span class="ico">🧮</span>계산기 · 만들 기능</a>
+    </div>
+  </div>
+  <button class="nav-order-btn" type="button" id="navOrderBtn">⇅ 메뉴 순서 바꾸기</button>
   <div class="nav-foot" id="navFoot"></div>
 </nav>
 <div class="scrim" id="scrim"></div>
