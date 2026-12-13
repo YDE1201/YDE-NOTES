@@ -1122,7 +1122,10 @@ function main() {
         cxSave(y); clientMain(); app.querySelector(".cl-admin").open = true;
       }
       if (e.target.id === "cxExport") {
-        var blob = new Blob([JSON.stringify(y, null, 1)], { type: "application/json" }), a = document.createElement("a");
+        /* 내보내는 사본에만 "_bizno"(사업자번호)를 붙인다 — 다른 프로그램(홈택스 수집)이 번호로 거래처를 맞추도록. 저장된 값은 그대로. */
+        var ex = JSON.parse(JSON.stringify(y));
+        allClients().forEach(function (c) { var n = String(c.bizno || "").replace(/\D/g, ""); if (n.length === 10) { ex.values[c.id] = ex.values[c.id] || {}; ex.values[c.id]._bizno = n; } });
+        var blob = new Blob([JSON.stringify(ex, null, 1)], { type: "application/json" }), a = document.createElement("a");
         a.href = URL.createObjectURL(blob); a.download = "거래처_추가정보_" + ymd(new Date()) + ".json"; a.click();
       }
     });
@@ -1727,7 +1730,9 @@ function main() {
     { t: "임원퇴직금 한도초과 계산기", d: "질문함 · 2026-11-20",
       li: ["법인세법 한도 → 소득세법 한도 순서로 초과액 계산 (12강 CASE 1 산식 참고)", "손금불산입·상여 처분 금액과 원천징수영수증 기재 위치까지 정리"] },
     { t: "매매기준율 환율 가져오기", d: "질문함 · 2026-11-20",
-      li: ["서울외국환중개 매매기준율을 날짜별로 불러오기", "외화 거래 환산(기말 평가 등)에 바로 쓰기"] }
+      li: ["서울외국환중개 매매기준율을 날짜별로 불러오기", "외화 거래 환산(기말 평가 등)에 바로 쓰기"] },
+    { t: "급여자료 ↔ 원천세 신고내역 대사", d: "2026-12-12",
+      li: ["거래처 급여자료(인원·지급액·원천세)와 원천세 신고내역을 월별로 맞춰 보기", "차이가 나는 달·사람을 표시"] }
   ];
   function viewCalculator() {
     app.innerHTML = '<h1 class="page-title">계산기 · 만들 기능</h1><p class="page-sub">질문함에 남긴 아이디어를 모아 둔 목록이에요. 클로드에게 "급여 계산기 만들어 줘"처럼 말하면 하나씩 만들어 이 자리에 붙여요. 입력한 숫자는 저장하지 않고 화면에서만 계산하게 만들어요.</p>' +
@@ -1870,6 +1875,22 @@ function main() {
     var key = st.year + "-" + st.per;
     var hasEtc = rows.some(function (r) { var p = r.col && r.col.vat[key]; return p && p.items["99"]; });
     if (hasEtc) items.push({ no: "99", label: "기타 파일" });
+    /* 예정고지(부과) 칸: 그 기간 폴더에 '예정고지(부과)대상자.xlsx' 가 있는 거래처가 하나라도 있으면 보여요 */
+    var YJ = [["reason", "예정고지<br>제외사유"], ["duty", "신고의무<br>여부"], ["btype", "사업자<br>유형"], ["supply", "직전 과세기간<br>공급가액 합계액"], ["tax", "예정고지<br>세액"]];
+    var hasYj = rows.some(function (r) { var p = r.col && r.col.vat[key]; return p && p.yj; });
+    function money(v) { var n = String(v || "").replace(/[^\d-]/g, ""); return n && n !== "-" ? Number(n).toLocaleString("ko-KR") : (v || "-"); }
+    function yjCells(r) {
+      if (!hasYj) return "";
+      var p = r.col && r.col.vat[key], y = p && p.yj;
+      if (!y) return YJ.map(function () { return '<td class="co-cell">-</td>'; }).join("");
+      if (y.error) return '<td class="co-cell" colspan="' + YJ.length + '" title="' + esc(y.error) + '">확인 필요</td>';
+      return YJ.map(function (c) {
+        var v = y[c[0]] || "";
+        if (c[0] === "supply") return '<td class="co-num">' + esc(money(v)) + "</td>";
+        if (c[0] === "tax") return '<td class="co-num"><a href="' + esc(y.file.url) + '" target="_blank" rel="noopener" title="' + esc(y.file.name) + '">' + esc(money(v)) + "</a></td>";
+        return '<td class="co-txt">' + esc(v || "-") + "</td>";
+      }).join("");
+    }
     var q = st.q.toLowerCase().replace(/-/g, "");
     var shown = rows.filter(function (r) {
       if (!st.gone && r.status === "수임해지") return false;
@@ -1898,15 +1919,16 @@ function main() {
       '<label class="muted"><input type="checkbox" id="coGone"' + (st.gone ? " checked" : "") + "> 수임해지 포함</label></div>" +
       '<p class="muted co-sum">' + esc(st.year + "년 " + st.per) + " · 거래처 " + shown.length + "곳 · 자료 폴더 있는 곳 " + nHave + "곳 · O 받음 " + nO + " · 없음 " + nNone +
       ' <span class="co-legend">O 받음 · 없음 = 조회했으나 자료 없음 · - 아직 안 함</span></p>' +
-      '<div class="co-wrap"><table class="co-table"><thead><tr><th>코드</th><th class="co-name">상호</th><th>법인·개인</th><th>과세유형</th><th>전체</th>' +
+      '<div class="co-wrap"><table class="co-table"><thead><tr><th>코드</th><th class="co-name">상호</th><th>법인·개인</th><th>과세유형</th>' +
+      (hasYj ? YJ.map(function (c) { return '<th class="co-h">' + c[1] + "</th>"; }).join("") : "") + "<th>전체</th>" +
       items.map(function (it) { return '<th class="co-h"><b>' + esc(it.no) + "</b><br>" + esc(it.label) + "</th>"; }).join("") + "</tr></thead><tbody>" +
       (shown.map(function (r) {
         var p = r.col && r.col.vat[key];
         var nm = r.col ? '<a href="' + esc(r.col.folder) + '" target="_blank" rel="noopener" title="거래처 폴더 열기">' + esc(r.name) + "</a>" : esc(r.name) + ' <span class="muted">(폴더 없음)</span>';
-        return "<tr" + (r.status === "수임해지" ? ' class="gone"' : "") + "><td>" + esc(r.code) + '</td><td class="co-name">' + nm + "</td><td>" + esc(r.type) + "</td><td>" + esc(r.vat) + "</td>" +
+        return "<tr" + (r.status === "수임해지" ? ' class="gone"' : "") + "><td>" + esc(r.code) + '</td><td class="co-name">' + nm + "</td><td>" + esc(r.type) + "</td><td>" + esc(r.vat) + "</td>" + yjCells(r) +
           "<td>" + (p ? '<a href="' + esc(p.folder) + '" target="_blank" rel="noopener">받기</a>' : '<span class="muted">-</span>') + "</td>" +
           items.map(function (it) { return cell(r, it); }).join("") + "</tr>";
-      }).join("") || '<tr><td colspan="' + (5 + items.length) + '" class="muted">맞는 거래처가 없어요.</td></tr>') +
+      }).join("") || '<tr><td colspan="' + (5 + items.length + (hasYj ? YJ.length : 0)) + '" class="muted">맞는 거래처가 없어요.</td></tr>') +
       "</tbody></table></div>" +
       '<p class="muted co-foot">목록 만든 때: ' + esc(C.built) + " · 훑은 폴더: " + esc(C.root) + (C.found ? "" : " <b>(폴더를 찾지 못했어요)</b>") +
       "<br>새 자료를 넣은 뒤에는 '나의 업무 노트' 폴더의 <b>수집자료_새로고침.bat</b> 을 실행하면 표가 새로 채워져요. 자료가 없다고 확인된 항목은 그 기간 '홈택스 제공자료' 폴더의 _수집기록.json 으로 '없음'이 표시돼요.</p>";

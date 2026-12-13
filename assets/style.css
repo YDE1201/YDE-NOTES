@@ -387,3 +387,7 @@ body.nav-edit .nav-reset { display: block; }
 :root[data-theme="dark"] .co-table td.co-o { background: #1f3b2c; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .co-table td.co-o { background: #1f3b2c; } }
 .co-foot { font-size: 12px; margin-top: 10px; line-height: 1.6; }
+
+/* 자료 자동 수집: 예정고지(부과) 칸 */
+.co-table td.co-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.co-table td.co-txt { white-space: normal; min-width: 64px; }
