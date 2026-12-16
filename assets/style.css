@@ -391,3 +391,60 @@ body.nav-edit .nav-reset { display: block; }
 /* 자료 자동 수집: 예정고지(부과) 칸 */
 .co-table td.co-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .co-table td.co-txt { white-space: normal; min-width: 64px; }
+
+/* 자료 자동 수집: 코드·상호 고정, 매출·매입 묶음 머리 (2026-12-14) */
+.co-table .co-code { position: sticky; left: 0; z-index: 1; background: var(--surface); min-width: 52px; width: 52px; box-sizing: border-box; }
+.co-table .co-name { left: 52px; box-shadow: 1px 0 0 var(--line); }
+.co-table th.co-code { z-index: 4; background: var(--accent-soft); }
+.co-table th.co-name { z-index: 4; }
+.co-table tr.co-r1 th { height: 30px; box-sizing: border-box; }
+.co-table tr.co-r2 th { top: 30px; }
+.co-table th.co-h { white-space: nowrap; min-width: 0; }
+.co-table th.co-g { font-size: 13px; font-weight: 800; letter-spacing: .05em; }
+.co-table th.co-g-sales { background: #dbe9fb; color: #1d4f91; }
+.co-table th.co-g-buy { background: #fbe7d6; color: #8a4a12; }
+.co-table th.co-g-etc { background: var(--surface-2); color: var(--text-2); }
+.co-table td.co-gs, .co-table th.co-g + th.co-g { border-left: 2px solid var(--line); }
+:root[data-theme="dark"] .co-table th.co-g-sales { background: #1d2f47; color: #9cc3f5; }
+:root[data-theme="dark"] .co-table th.co-g-buy { background: #3f2b1a; color: #f0bf91; }
+.co-multi { position: relative; }
+.co-multi summary { list-style: none; cursor: pointer; font-weight: 800; color: var(--accent); }
+.co-multi summary::-webkit-details-marker { display: none; }
+.co-multi .co-pop { position: absolute; z-index: 5; top: 100%; left: 50%; transform: translateX(-50%); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.15); padding: 4px; text-align: left; }
+.co-multi .co-pop a { display: block; padding: 6px 10px; white-space: nowrap; font-weight: 500; text-decoration: none; color: var(--text); border-radius: 6px; }
+.co-multi .co-pop a:hover { background: var(--accent-soft); }
+.co-table td.co-all a { text-decoration: none; font-weight: 700; }
+.co-table td.co-all .co-fold { margin-left: 4px; font-weight: 400; }
+.co-table th.co-sort { cursor: pointer; user-select: none; }
+.co-table th.co-sort:hover { filter: brightness(.95); }
+.co-table th.co-sort .co-arrow { opacity: .45; font-size: 11px; }
+.co-table th.co-sort.on .co-arrow { opacity: 1; }
+
+/* 계획표 (2026-12-14) */
+.pl-card { margin-bottom: 18px; }
+.pl-headrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pl-h { margin: 0 8px 0 0; font-size: 18px; }
+.pl-sub { font-size: 12px; margin: 6px 0 10px; }
+.pl-key { display: inline-block; width: 18px; height: 8px; border-radius: 4px; margin: 0 3px 0 8px; vertical-align: middle; }
+.pl-wrap { overflow-x: auto; }
+.pl-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.pl-table th, .pl-table td { border-bottom: 1px solid var(--line); padding: 6px 4px; }
+.pl-table th { background: var(--accent-soft); color: var(--accent); font-size: 12px; white-space: nowrap; }
+.pl-table .pl-title { text-align: left; min-width: 240px; }
+.pl-table .pl-st { text-align: center; width: 64px; }
+.pl-table .pl-m, .pl-table .pl-c { text-align: center; min-width: 54px; padding: 6px 0; }
+.pl-table .now { background: rgba(255, 196, 0, .12); }
+.pl-table th.pl-m.now { color: #8a5a00; }
+.pl-bar { display: block; height: 12px; margin: 0 -1px; }
+.pl-bar.s { margin-left: 6px; border-top-left-radius: 6px; border-bottom-left-radius: 6px; }
+.pl-bar.e { margin-right: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; }
+.pl-bar.todo, .pl-key.todo { background: #9db7e0; }
+.pl-bar.doing, .pl-key.doing { background: #f0a24a; }
+.pl-bar.done, .pl-key.done { background: #5bb37a; }
+.pl-note { font-size: 12px; }
+.pill.pl-todo { background: #e4ecf8; color: #2c4f86; } .pill.pl-doing { background: #fdebd6; color: #8a4a12; } .pill.pl-done { background: #dff2e5; color: #22663a; } .pill.pl-hold { background: var(--surface-2); color: var(--text-2); }
+.pl-in { width: 100%; box-sizing: border-box; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; margin-bottom: 4px; }
+.pl-in.pl-memo { font-size: 12px; }
+.pl-ym input { padding: 3px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; }
+.pl-ops { display: inline-flex; gap: 4px; margin-left: 6px; }
+.btn.sm { padding: 2px 8px; font-size: 12px; }

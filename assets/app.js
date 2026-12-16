@@ -1734,8 +1734,93 @@ function main() {
     { t: "급여자료 ↔ 원천세 신고내역 대사", d: "2026-12-12",
       li: ["거래처 급여자료(인원·지급액·원천세)와 원천세 신고내역을 월별로 맞춰 보기", "차이가 나는 달·사람을 표시"] }
   ];
+  /* 계획표 (사람 요청 2026-12-14): 만들 기능을 달 단위 타임라인으로 보고 직접 고친다. 이 브라우저(localStorage)에 저장, 백업 파일로 옮길 수 있음 */
+  var PLAN_URL = "https://claude.ai/artifact/MsBcZNepxHDM98iFQirA94";  /* 모든 기기에서 같이 쓰는 계획표 (2026-12-16) */
+  var PLAN_KEY = "plan-timeline";
+  var PLAN_DEFAULT = [
+    { t: "자료 자동 수집 (부가세 홈택스 자료)", s: "2026-12", e: "2026-12", st: "진행", m: "17곳 1기 확정 완료, 2기 예정 시험" },
+    { t: "개인사업자 조회 (사업용 계좌·현금영수증 가산세)", s: "2027-01", e: "2027-01", st: "예정", m: "화면지도부터" },
+    { t: "연말정산 소득·세액공제 체크리스트", s: "2027-01", e: "2027-01", st: "예정", m: "" },
+    { t: "연말정산 계산기", s: "2027-01", e: "2027-02", st: "예정", m: "" },
+    { t: "급여자료 ↔ 원천세 신고내역 대사", s: "2027-02", e: "2027-02", st: "예정", m: "" },
+    { t: "통합고용세액공제 계산기", s: "2027-03", e: "2027-03", st: "예정", m: "법인세 신고 전" },
+    { t: "임원퇴직금 한도초과 계산기", s: "2027-03", e: "2027-03", st: "예정", m: "" },
+    { t: "매매기준율 환율 가져오기", s: "2027-04", e: "2027-04", st: "예정", m: "" }
+  ];
+  function planLoad() { try { var x = JSON.parse(store(PLAN_KEY) || "null"); return Array.isArray(x) ? x : PLAN_DEFAULT.slice(); } catch (e) { return PLAN_DEFAULT.slice(); } }
+  function planSave(list) { store(PLAN_KEY, JSON.stringify(list)); }
+  function ymAdd(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + "-" + (m < 9 ? "0" : "") + (m + 1); }
+  function planHtml(list, editing) {
+    var now = new Date(), cur = now.getFullYear() + "-" + (now.getMonth() < 9 ? "0" : "") + (now.getMonth() + 1);
+    var lo = cur, hi = ymAdd(cur, 5);
+    list.forEach(function (x) { if (x.s && x.s < lo) lo = x.s; if (x.e && x.e > hi) hi = x.e; });
+    var months = [], m = lo; while (m <= hi && months.length < 24) { months.push(m); m = ymAdd(m, 1); }
+    var head = '<tr><th class="pl-title">할 일</th><th class="pl-st">상태</th>' + months.map(function (x) { return '<th class="pl-m' + (x === cur ? " now" : "") + '">' + (x.slice(5) === "01" || x === months[0] ? x.slice(2, 4) + "년 " : "") + (+x.slice(5)) + "월</th>"; }).join("") + "</tr>";
+    var body = list.map(function (x, i) {
+      var cells = months.map(function (mm) {
+        var on = x.s && x.e && mm >= x.s && mm <= x.e;
+        return '<td class="pl-c' + (mm === cur ? " now" : "") + '">' + (on ? '<span class="pl-bar ' + ({ "완료": "done", "진행": "doing" }[x.st] || "todo") + (mm === x.s ? " s" : "") + (mm === x.e ? " e" : "") + '"></span>' : "") + "</td>";
+      }).join("");
+      if (editing) return '<tr data-i="' + i + '"><td class="pl-title"><input class="pl-in" data-k="t" value="' + esc(x.t) + '"><input class="pl-in pl-memo" data-k="m" placeholder="메모" value="' + esc(x.m || "") + '">' +
+        '<span class="pl-ym"><input type="month" data-k="s" value="' + esc(x.s) + '"> ~ <input type="month" data-k="e" value="' + esc(x.e) + '"></span>' +
+        '<span class="pl-ops"><button type="button" class="btn ghost sm" data-op="up">▲</button><button type="button" class="btn ghost sm" data-op="down">▼</button><button type="button" class="btn ghost sm" data-op="del">지우기</button></span></td>' +
+        '<td class="pl-st"><select data-k="st">' + ["예정", "진행", "완료", "보류"].map(function (o) { return "<option" + (o === x.st ? " selected" : "") + ">" + o + "</option>"; }).join("") + "</select></td>" + cells + "</tr>";
+      return '<tr><td class="pl-title"><b>' + esc(x.t) + "</b>" + (x.m ? '<div class="muted pl-note">' + esc(x.m) + "</div>" : "") + '</td><td class="pl-st"><span class="pill pl-' + ({ "완료": "done", "진행": "doing", "보류": "hold" }[x.st] || "todo") + '">' + esc(x.st || "예정") + "</span></td>" + cells + "</tr>";
+    }).join("");
+    return '<div class="pl-wrap"><table class="pl-table"><thead>' + head + "</thead><tbody>" + (body || '<tr><td colspan="' + (2 + months.length) + '" class="muted">할 일이 없어요. \'고치기\'에서 더해 주세요.</td></tr>') + "</tbody></table></div>";
+  }
+  var planEditing = false;
+  function planCard() {
+    var list = planLoad();
+    return '<section class="card pl-card" id="planCard"><div class="pl-headrow"><h2 class="pl-h">계획표</h2>' +
+      (planEditing ? '<button type="button" class="btn" id="plDone">다 고쳤어요</button><button type="button" class="btn ghost" id="plAdd">+ 할 일 더하기</button><button type="button" class="btn ghost" id="plReset">처음 계획으로</button>'
+                   : '<button type="button" class="btn ghost" id="plEdit">고치기</button><button type="button" class="btn ghost" id="plExport">백업 내려받기</button><label class="btn ghost" for="plImport">백업 불러오기</label><input type="file" id="plImport" accept=".json" hidden>') +
+      '<span class="muted" id="plMsg" role="status"></span></div>' +
+      '<p class="muted pl-sub">달마다 무엇을 끝낼지 보는 표예요. 막대 색: <span class="pl-key todo"></span>예정 <span class="pl-key doing"></span>진행 <span class="pl-key done"></span>완료. 이 PC 브라우저에 저장돼요(휴대폰과는 따로) — 옮길 땐 백업 파일을 쓰세요.</p>' +
+      planHtml(list, planEditing) + "</section>";
+  }
+  function planBind() {
+    var list = planLoad(), msg = document.getElementById("plMsg");
+    function redraw() { var c = document.getElementById("planCard"); c.outerHTML = planCard(); planBind(); }
+    var q = function (id) { return document.getElementById(id); };
+    if (q("plEdit")) q("plEdit").onclick = function () { planEditing = true; redraw(); };
+    if (q("plDone")) q("plDone").onclick = function () { planEditing = false; redraw(); };
+    if (q("plAdd")) q("plAdd").onclick = function () { var n = new Date(), ym = n.getFullYear() + "-" + (n.getMonth() < 9 ? "0" : "") + (n.getMonth() + 1); list.push({ t: "새 할 일", s: ym, e: ym, st: "예정", m: "" }); planSave(list); redraw(); };
+    if (q("plReset")) q("plReset").onclick = function () { if (confirm("지금 계획표를 지우고 처음 계획으로 돌릴까요?")) { planSave(PLAN_DEFAULT.slice()); redraw(); } };
+    if (q("plExport")) q("plExport").onclick = function () {
+      var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(list, null, 1)], { type: "application/json" }));
+      a.download = "숫자곳간_계획표_" + new Date().toISOString().slice(0, 10) + ".json"; a.click(); msg.textContent = "백업 파일을 내려받았어요.";
+    };
+    if (q("plImport")) q("plImport").onchange = function () {
+      var f = this.files[0]; if (!f) return; var rd = new FileReader();
+      rd.onload = function () { try { var x = JSON.parse(rd.result); if (!Array.isArray(x)) throw 0; planSave(x); redraw(); document.getElementById("plMsg").textContent = "불러왔어요."; } catch (e) { msg.textContent = "계획표 백업 파일이 아니에요."; } };
+      rd.readAsText(f);
+    };
+    document.querySelectorAll("#planCard tr[data-i]").forEach(function (tr) {
+      var i = +tr.dataset.i;
+      tr.querySelectorAll("[data-k]").forEach(function (el) {
+        el.onchange = function () {
+          var k = el.dataset.k; list[i][k] = el.value;
+          if (k === "s" && list[i].e && list[i].e < el.value) list[i].e = el.value;
+          if (k === "e" && list[i].s && list[i].s > el.value) list[i].s = el.value;
+          planSave(list); if (k !== "t" && k !== "m") redraw(); else msg.textContent = "저장했어요.";
+        };
+      });
+      tr.querySelectorAll("[data-op]").forEach(function (b) {
+        b.onclick = function () {
+          var op = b.dataset.op;
+          if (op === "del") { if (!confirm("'" + list[i].t + "' 을(를) 지울까요?")) return; list.splice(i, 1); }
+          if (op === "up" && i > 0) list.splice(i - 1, 0, list.splice(i, 1)[0]);
+          if (op === "down" && i < list.length - 1) list.splice(i + 1, 0, list.splice(i, 1)[0]);
+          planSave(list); redraw();
+        };
+      });
+    });
+  }
   function viewCalculator() {
     app.innerHTML = '<h1 class="page-title">계산기 · 만들 기능</h1><p class="page-sub">질문함에 남긴 아이디어를 모아 둔 목록이에요. 클로드에게 "급여 계산기 만들어 줘"처럼 말하면 하나씩 만들어 이 자리에 붙여요. 입력한 숫자는 저장하지 않고 화면에서만 계산하게 만들어요.</p>' +
+      '<section class="card pl-card"><div class="pl-headrow"><h2 class="pl-h">계획표</h2><a class="btn" href="' + PLAN_URL + '" target="_blank" rel="noopener">계획표 열기</a></div>' +
+      '<p class="muted pl-sub">달마다 무엇을 끝낼지 보는 타임라인이에요. Claude 계획표 페이지에 저장돼서 PC·노트북·휴대폰 어디서 고쳐도 같은 내용이 보여요(claude.ai 로그인 필요).</p></section>' +
       PLANNED.map(function (x) {
         return '<div class="card placeholder"><b>' + esc(x.t) + '</b> <span class="pill soon">만들 예정</span> <span class="muted">' + esc(x.d) + '</span><ul>' +
           x.li.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") + "</ul></div>";
@@ -1828,7 +1913,7 @@ function main() {
 
   /* ---------- 자료 자동 수집: 거래처 폴더에 모인 홈택스 자료 현황 ----------
      원본: data/collected.js (tools/scan_collect.py 가 거래처 폴더를 훑어 만들어요, 이 PC에만 있음) */
-  var colState = { tab: "vat", q: "", year: "", per: "", onlyHave: false, gone: false };
+  var colState = { tab: "vat", q: "", year: "", per: "", onlyHave: false, gone: false, sort: "", dir: 1 };
   function loadCollected(cb) {
     if (window.COLLECTED) { cb(true); return; }
     var sc = document.createElement("script");
@@ -1847,6 +1932,9 @@ function main() {
       }
       collectMain();
     }); });
+  }
+  function shortName(n) {   /* '2026년 1기 확정 신용카드 판매대행 매출자료_상호.xls' → '신용카드 판매대행 매출자료' */
+    return String(n).replace(/\.[^.]+$/, "").replace(/^\d{4}년\s*[12]기\s*(예정|확정)\s*(부가가치세\s*)?/, "").replace(/_[^_]*$/, "");
   }
   function collectMain() {
     var C = window.COLLECTED, st = colState, items = C.items.slice();
@@ -1886,8 +1974,9 @@ function main() {
       if (y.error) return '<td class="co-cell" colspan="' + YJ.length + '" title="' + esc(y.error) + '">확인 필요</td>';
       return YJ.map(function (c) {
         var v = y[c[0]] || "";
-        if (c[0] === "supply") return '<td class="co-num">' + esc(money(v)) + "</td>";
-        if (c[0] === "tax") return '<td class="co-num"><a href="' + esc(y.file.url) + '" target="_blank" rel="noopener" title="' + esc(y.file.name) + '">' + esc(money(v)) + "</a></td>";
+        var isNum = /\d/.test(String(v));
+        if (c[0] === "supply") return isNum ? '<td class="co-num">' + esc(money(v)) + "</td>" : '<td class="co-cell">-</td>';
+        if (c[0] === "tax") return '<td class="' + (isNum ? "co-num" : "co-cell") + '"><a href="' + esc(y.file.url) + '" target="_blank" rel="noopener" title="' + esc(y.file.name) + '">' + esc(isNum ? money(v) : "-") + "</a></td>";
         return '<td class="co-txt">' + esc(v || "-") + "</td>";
       }).join("");
     }
@@ -1898,16 +1987,53 @@ function main() {
       if (st.onlyHave && !(r.col && r.col.vat[key])) return false;
       return true;
     });
+    /* 정렬 (사람 요청 2026-12-14): 머리 칸을 누르면 그 칸으로 정렬, 한 번 더 누르면 반대로 */
+    function sortVal(r, k) {
+      var y = r.col && r.col.vat[key] && r.col.vat[key].yj;
+      if (k === "code") return r.code || "~";
+      if (k === "name") return r.name || "";
+      if (k === "type") return r.type || "~";
+      if (k === "vat") return r.vat || "~";
+      var v = y && !y.error ? String(y[k] || "") : "";
+      if (k === "supply" || k === "tax") { var n = Number(v.replace(/[^\d-]/g, "")); return /\d/.test(v) ? n : -Infinity; }
+      return v && v !== "-" ? v : "~";
+    }
+    if (st.sort) shown.sort(function (a, b) {
+      var x = sortVal(a, st.sort), y2 = sortVal(b, st.sort);
+      var c = typeof x === "number" && typeof y2 === "number" ? x - y2 : String(x).localeCompare(String(y2), "ko");
+      return (c || String(a.code).localeCompare(String(b.code))) * st.dir;
+    });
+    function sth(k, label, cls) {
+      var on = st.sort === k;
+      return '<th rowspan="2" class="co-sort' + (cls ? " " + cls : "") + (on ? " on" : "") + '" data-sort="' + k + '" title="눌러서 정렬">' + label + '<span class="co-arrow">' + (on ? (st.dir > 0 ? " ▲" : " ▼") : " ↕") + "</span></th>";
+    }
     var nO = 0, nNone = 0, nHave = 0;
     shown.forEach(function (r) { var p = r.col && r.col.vat[key]; if (!p) return; nHave++; items.forEach(function (it) { if (p.items[it.no]) nO++; else if (p.none.indexOf(it.no) !== -1) nNone++; }); });
     function cell(r, it) {
       var p = r.col && r.col.vat[key];
       if (!p) return '<td class="co-cell">-</td>';
       var f = p.items[it.no];
-      if (f) return '<td class="co-cell co-o"><a href="' + esc(f[0].url) + '" target="_blank" rel="noopener" title="' + esc(f.map(function (x) { return x.name; }).join("\n")) + '">O' + (f.length > 1 ? "<small>×" + f.length + "</small>" : "") + "</a></td>";
+      if (f && f.length > 1) return '<td class="co-cell co-o"><details class="co-multi"><summary title="' + esc(f.map(function (x) { return x.name; }).join("\n")) + '">O<small>×' + f.length + '</small></summary><div class="co-pop">' +
+        f.map(function (x) { return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener" title="' + esc(x.name) + '">' + esc(shortName(x.name)) + "</a>"; }).join("") + "</div></details></td>";
+      if (f) return '<td class="co-cell co-o"><a href="' + esc(f[0].url) + '" target="_blank" rel="noopener" title="' + esc(f[0].name) + '">O</a></td>';
       if (p.none.indexOf(it.no) !== -1) return '<td class="co-cell co-none">없음</td>';
       return '<td class="co-cell">-</td>';
     }
+    /* 칸 묶음 (사람 요청 2026-12-14): 매출을 앞, 매입을 뒤, 신고·납부 참고자료를 끝에. 묶음 안 이름은 짧게 한 줄로 */
+    var GROUPS = [["매출", "sales", ["05", "07", "09", "10", "11", "12"]], ["매입", "buy", ["06", "08", "13", "14", "17"]], ["신고·납부 참고", "etc", ["19", "01", "18", "15", "16", "99"]]];
+    var SHORT = { "05": "전자세금계산서", "07": "전자계산서", "09": "신용카드", "10": "수출실적", "11": "구매확인서", "12": "현금영수증",
+      "06": "전자세금계산서", "08": "전자계산서", "13": "현금영수증", "14": "사업용카드", "17": "화물복지카드",
+      "19": "통합조회", "01": "신고도움", "18": "성실신고 안내", "15": "매입자납부", "16": "카드사 대리납부", "99": "기타 파일" };
+    var byNo = {}; items.forEach(function (it) { byNo[it.no] = it; });
+    var cols = [], grpHead = "";
+    GROUPS.forEach(function (g) {
+      var mine = g[2].filter(function (n) { return byNo[n]; }).map(function (n) { var it = byNo[n]; delete byNo[n]; return { no: n, label: it.label, g: g[1] }; });
+      if (!mine.length) return;
+      cols = cols.concat(mine);
+      grpHead += '<th class="co-g co-g-' + g[1] + '" colspan="' + mine.length + '">' + g[0] + "</th>";
+    });
+    Object.keys(byNo).forEach(function (n) { cols.push({ no: n, label: byNo[n].label, g: "etc" }); });
+    items = cols;
     var TABS = [["vat", "부가가치세 홈택스 자료"], ["corp", "법인세 홈택스 자료"], ["inc", "종소세 홈택스 자료"], ["ins", "4대보험 고지내역"]];
     app.innerHTML = '<h1 class="page-title">자료 자동 수집</h1>' +
       '<p class="page-sub">거래처 폴더에 모인 홈택스 자료를 거래처·기간별로 확인하고 바로 열어요. 칸의 O를 누르면 파일이, 상호를 누르면 그 거래처 폴더가 열려요.</p>' +
@@ -1919,15 +2045,16 @@ function main() {
       '<label class="muted"><input type="checkbox" id="coGone"' + (st.gone ? " checked" : "") + "> 수임해지 포함</label></div>" +
       '<p class="muted co-sum">' + esc(st.year + "년 " + st.per) + " · 거래처 " + shown.length + "곳 · 자료 폴더 있는 곳 " + nHave + "곳 · O 받음 " + nO + " · 없음 " + nNone +
       ' <span class="co-legend">O 받음 · 없음 = 조회했으나 자료 없음 · - 아직 안 함</span></p>' +
-      '<div class="co-wrap"><table class="co-table"><thead><tr><th>코드</th><th class="co-name">상호</th><th>법인·개인</th><th>과세유형</th>' +
-      (hasYj ? YJ.map(function (c) { return '<th class="co-h">' + c[1] + "</th>"; }).join("") : "") + "<th>전체</th>" +
-      items.map(function (it) { return '<th class="co-h"><b>' + esc(it.no) + "</b><br>" + esc(it.label) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      '<div class="co-wrap"><table class="co-table"><thead><tr class="co-r1">' + sth("code", "코드", "co-code") + sth("name", "상호", "co-name") + sth("type", "법인·개인") + sth("vat", "과세유형") +
+      (hasYj ? YJ.map(function (c) { return sth(c[0], c[1], "co-h"); }).join("") : "") + '<th rowspan="2">전체</th>' + grpHead + '</tr><tr class="co-r2">' +
+      items.map(function (it) { return '<th class="co-h co-g-' + it.g + '" title="' + esc(it.no + " " + it.label) + '"><b>' + esc(it.no) + "</b><br>" + esc(SHORT[it.no] || it.label) + "</th>"; }).join("") + "</tr></thead><tbody>" +
       (shown.map(function (r) {
         var p = r.col && r.col.vat[key];
         var nm = r.col ? '<a href="' + esc(r.col.folder) + '" target="_blank" rel="noopener" title="거래처 폴더 열기">' + esc(r.name) + "</a>" : esc(r.name) + ' <span class="muted">(폴더 없음)</span>';
-        return "<tr" + (r.status === "수임해지" ? ' class="gone"' : "") + "><td>" + esc(r.code) + '</td><td class="co-name">' + nm + "</td><td>" + esc(r.type) + "</td><td>" + esc(r.vat) + "</td>" + yjCells(r) +
-          "<td>" + (p ? '<a href="' + esc(p.folder) + '" target="_blank" rel="noopener">받기</a>' : '<span class="muted">-</span>') + "</td>" +
-          items.map(function (it) { return cell(r, it); }).join("") + "</tr>";
+        return "<tr" + (r.status === "수임해지" ? ' class="gone"' : "") + "><td class=\"co-code\">" + esc(r.code) + '</td><td class="co-name">' + nm + "</td><td>" + esc(r.type) + "</td><td>" + esc(r.vat) + "</td>" + yjCells(r) +
+          '<td class="co-all">' + (p ? (p.zip ? '<a href="' + esc(p.zip) + '" download title="이 기간 홈택스 제공자료 전체를 zip 하나로 받아요">zip 받기</a> ' : "") +
+            '<a href="' + esc(p.folder) + '" target="_blank" rel="noopener" title="폴더 열기" class="co-fold">📁</a>' : '<span class="muted">-</span>') + "</td>" +
+          items.map(function (it, i) { var c = cell(r, it); return i && items[i - 1].g !== it.g ? c.replace('<td class="', '<td class="co-gs ') : c; }).join("") + "</tr>";
       }).join("") || '<tr><td colspan="' + (5 + items.length + (hasYj ? YJ.length : 0)) + '" class="muted">맞는 거래처가 없어요.</td></tr>') +
       "</tbody></table></div>" +
       '<p class="muted co-foot">목록 만든 때: ' + esc(C.built) + " · 훑은 폴더: " + esc(C.root) + (C.found ? "" : " <b>(폴더를 찾지 못했어요)</b>") +
@@ -1938,6 +2065,9 @@ function main() {
     document.getElementById("coP").onchange = function () { st.per = this.value; re(); };
     document.getElementById("coHave").onchange = function () { st.onlyHave = this.checked; re(); };
     document.getElementById("coGone").onchange = function () { st.gone = this.checked; re(); };
+    document.querySelectorAll(".co-table th[data-sort]").forEach(function (th) {
+      th.onclick = function () { var k = th.getAttribute("data-sort"); if (st.sort === k) st.dir = -st.dir; else { st.sort = k; st.dir = 1; } re(); };
+    });
   }
 
   /* ---------- 길 찾기(라우터) ---------- */
