@@ -1913,7 +1913,7 @@ function main() {
 
   /* ---------- 자료 자동 수집: 거래처 폴더에 모인 홈택스 자료 현황 ----------
      원본: data/collected.js (tools/scan_collect.py 가 거래처 폴더를 훑어 만들어요, 이 PC에만 있음) */
-  var colState = { tab: "vat", q: "", year: "", per: "", onlyHave: false, gone: false, sort: "", dir: 1 };
+  var colState = { tab: "vat", q: "", year: "", per: "", onlyHave: false, gone: false, sort: "", dir: 1, flt: {}, open: "" };
   function loadCollected(cb) {
     if (window.COLLECTED) { cb(true); return; }
     var sc = document.createElement("script");
@@ -1948,6 +1948,9 @@ function main() {
       rows.push({ code: c.code || k || "", name: c.name, type: c.type || "", vat: c.vat || "", status: c.status, id: c.id, col: k ? byCode[k] : null });
     });
     Object.keys(byCode).forEach(function (k) { if (!used[k]) rows.push({ code: k, name: byCode[k].name, type: "", vat: "", status: "", id: "", col: byCode[k] }); });
+    var novat = C.novat || [], nNovat = rows.length;
+    rows = rows.filter(function (r) { return novat.indexOf(String(r.code)) === -1; });   /* 부가세 해당없음(면세) 거래처는 뺀다 (사람 2026-12-16) */
+    nNovat -= rows.length;
     rows.sort(function (a, b) { return String(a.code || "~").localeCompare(String(b.code || "~")); });
     /* 연도·기간 목록 */
     var years = {}, now = new Date(), cy = now.getFullYear();
@@ -1980,13 +1983,37 @@ function main() {
         return '<td class="co-txt">' + esc(v || "-") + "</td>";
       }).join("");
     }
+    /* 검증(통합조회 ↔ 받은 파일) 결과: 칸별 [칸, 결과, 메모] — 금액은 없다 */
+    function vfOf(r) { var p = r.col && r.col.vat[key]; return p && p.vf ? p.vf : null; }
+    function vfState(r) { var v = vfOf(r); if (!v) return "검증 없음"; var bad = v.rows.filter(function (x) { return x[1] === "불일치" && !x[3]; }).length, un = v.rows.filter(function (x) { return x[1] !== "일치" && x[1] !== "불일치" && !x[3]; }).length, why = v.rows.filter(function (x) { return x[3]; }).length; return bad ? "불일치 있음" : un ? "확인 못 한 칸 있음" : why ? "사유 확인됨" : "모두 일치"; }
+    /* 엑셀처럼 거르기 (사람 요청 2026-12-16): 머리 칸 ▾ 를 눌러 값을 골라 같은 것끼리만 본다 */
+    function fval(r, k) {
+      if (k === "type") return r.type || "(빈 값)";
+      if (k === "vat") return r.vat || "(빈 값)";
+      if (k === "vf") return vfState(r);
+      var y = r.col && r.col.vat[key] && r.col.vat[key].yj;
+      var v = y && !y.error ? String(y[k] || "") : "";
+      return v && v !== "-" ? v : "(빈 값)";
+    }
     var q = st.q.toLowerCase().replace(/-/g, "");
-    var shown = rows.filter(function (r) {
+    var base = rows.filter(function (r) {
       if (!st.gone && r.status === "수임해지") return false;
       if (q && [r.name, r.code].join(" ").toLowerCase().indexOf(q) === -1) return false;
       if (st.onlyHave && !(r.col && r.col.vat[key])) return false;
       return true;
     });
+    var FK = ["type", "vat", "reason", "duty", "btype", "vf"];
+    Object.keys(st.flt).forEach(function (k) { if (FK.indexOf(k) === -1 || !st.flt[k] || !st.flt[k].length) delete st.flt[k]; });
+    var shown = base.filter(function (r) { return Object.keys(st.flt).every(function (k) { return st.flt[k].indexOf(fval(r, k)) !== -1; }); });
+    function fbtn(k) {
+      var on = st.flt[k] && st.flt[k].length;
+      var vals = {}; base.forEach(function (r) { var v = fval(r, k); vals[v] = (vals[v] || 0) + 1; });
+      var list = Object.keys(vals).sort(function (a, b) { return a === "(빈 값)" ? 1 : b === "(빈 값)" ? -1 : a.localeCompare(b, "ko"); });
+      return '<details class="co-flt' + (on ? " on" : "") + '" data-f="' + k + '"' + (st.open === k ? " open" : "") + '><summary title="같은 값끼리 거르기" aria-label="거르기">▾</summary><div class="co-fpop">' +
+        '<label class="co-fall"><input type="checkbox" data-fall="' + k + '"' + (on ? "" : " checked") + "> (모두)</label>" +
+        list.map(function (v) { return '<label><input type="checkbox" data-fv="' + esc(v) + '"' + (!on || st.flt[k].indexOf(v) !== -1 ? " checked" : "") + "> " + esc(v) + ' <span class="muted">' + vals[v] + "</span></label>"; }).join("") +
+        "</div></details>";
+    }
     /* 정렬 (사람 요청 2026-12-14): 머리 칸을 누르면 그 칸으로 정렬, 한 번 더 누르면 반대로 */
     function sortVal(r, k) {
       var y = r.col && r.col.vat[key] && r.col.vat[key].yj;
@@ -1994,6 +2021,7 @@ function main() {
       if (k === "name") return r.name || "";
       if (k === "type") return r.type || "~";
       if (k === "vat") return r.vat || "~";
+      if (k === "vf") return ["불일치 있음", "확인 못 한 칸 있음", "사유 확인됨", "모두 일치", "검증 없음"].indexOf(vfState(r));
       var v = y && !y.error ? String(y[k] || "") : "";
       if (k === "supply" || k === "tax") { var n = Number(v.replace(/[^\d-]/g, "")); return /\d/.test(v) ? n : -Infinity; }
       return v && v !== "-" ? v : "~";
@@ -2005,17 +2033,35 @@ function main() {
     });
     function sth(k, label, cls) {
       var on = st.sort === k;
-      return '<th rowspan="2" class="co-sort' + (cls ? " " + cls : "") + (on ? " on" : "") + '" data-sort="' + k + '" title="눌러서 정렬">' + label + '<span class="co-arrow">' + (on ? (st.dir > 0 ? " ▲" : " ▼") : " ↕") + "</span></th>";
+      return '<th rowspan="2" class="co-sort' + (cls ? " " + cls : "") + (on ? " on" : "") + '" data-sort="' + k + '" title="눌러서 정렬">' + label + '<span class="co-arrow">' + (on ? (st.dir > 0 ? " ▲" : " ▼") : " ↕") + "</span>" + (FK.indexOf(k) !== -1 ? fbtn(k) : "") + "</th>";
     }
     var nO = 0, nNone = 0, nHave = 0;
     shown.forEach(function (r) { var p = r.col && r.col.vat[key]; if (!p) return; nHave++; items.forEach(function (it) { if (p.items[it.no]) nO++; else if (p.none.indexOf(it.no) !== -1) nNone++; }); });
+    function vmark(r, no) {
+      var v = vfOf(r), x = v && v.rows.filter(function (z) { return z[0] === no; })[0];
+      if (!x) return "";
+      if (x[1] === "일치") return '<span class="co-v ok" title="통합조회와 일치">✓</span>';
+      if (x[3]) return '<span class="co-v why" title="' + esc(x[1] + " — 사유 확인됨: " + x[3]) + '">✓</span>';
+      if (x[1] === "불일치") return '<span class="co-v bad" title="통합조회와 불일치: ' + esc(x[2]) + '">!</span>';
+      return '<span class="co-v un" title="' + esc(x[1] + " " + x[2]) + '">?</span>';
+    }
+    function vfCell(r) {
+      var v = vfOf(r);
+      if (!v) return '<td class="co-cell"><span class="muted">-</span></td>';
+      var ok = v.rows.filter(function (x) { return x[1] === "일치"; }).length, why = v.rows.filter(function (x) { return x[1] !== "일치" && x[3]; }).length, bad = v.rows.filter(function (x) { return x[1] !== "일치" && !x[3]; });
+      var cls = bad.some(function (x) { return x[1] === "불일치"; }) ? "bad" : bad.length ? "un" : why ? "why" : "ok";
+      return '<td class="co-cell co-vf"><details class="co-multi"><summary class="co-vs ' + cls + '">' + (cls === "ok" ? "✓ " + ok + "칸 일치" : cls === "why" ? "✓ 일치 " + ok + " · 사유 " + why : (cls === "bad" ? "! " : "? ") + bad.length + "칸 확인") + '</summary><div class="co-pop co-vpop">' +
+        '<b>통합조회 ↔ 받은 파일</b><small class="muted">' + esc(v.at) + "</small>" +
+        v.rows.map(function (x) { return '<div class="co-vr ' + (x[1] === "일치" ? "ok" : x[3] ? "why" : x[1] === "불일치" ? "bad" : "un") + '"><span>' + esc(x[0] + " " + (SHORT[x[0]] || "")) + "</span><span>" + esc(x[1]) + (x[2] && x[1] !== "일치" ? " · " + esc(x[2]) : "") + (x[3] ? "<br>사유: " + esc(x[3]) : "") + "</span></div>"; }).join("") +
+        '<a href="' + esc(v.url) + '" target="_blank" rel="noopener">금액까지 보기 (PC 파일)</a></div></details></td>';
+    }
     function cell(r, it) {
       var p = r.col && r.col.vat[key];
       if (!p) return '<td class="co-cell">-</td>';
       var f = p.items[it.no];
       if (f && f.length > 1) return '<td class="co-cell co-o"><details class="co-multi"><summary title="' + esc(f.map(function (x) { return x.name; }).join("\n")) + '">O<small>×' + f.length + '</small></summary><div class="co-pop">' +
         f.map(function (x) { return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener" title="' + esc(x.name) + '">' + esc(shortName(x.name)) + "</a>"; }).join("") + "</div></details></td>";
-      if (f) return '<td class="co-cell co-o"><a href="' + esc(f[0].url) + '" target="_blank" rel="noopener" title="' + esc(f[0].name) + '">O</a></td>';
+      if (f) return '<td class="co-cell co-o"><a href="' + esc(f[0].url) + '" target="_blank" rel="noopener" title="' + esc(f[0].name) + '">O</a>' + vmark(r, it.no) + "</td>";
       if (p.none.indexOf(it.no) !== -1) return '<td class="co-cell co-none">없음</td>';
       return '<td class="co-cell">-</td>';
     }
@@ -2043,19 +2089,19 @@ function main() {
       '<label>기간 <select id="coP">' + PERS.map(function (p) { return "<option" + (p === st.per ? " selected" : "") + ">" + p + "</option>"; }).join("") + "</select></label>" +
       '<label class="muted"><input type="checkbox" id="coHave"' + (st.onlyHave ? " checked" : "") + "> 자료 폴더 있는 곳만</label>" +
       '<label class="muted"><input type="checkbox" id="coGone"' + (st.gone ? " checked" : "") + "> 수임해지 포함</label></div>" +
-      '<p class="muted co-sum">' + esc(st.year + "년 " + st.per) + " · 거래처 " + shown.length + "곳 · 자료 폴더 있는 곳 " + nHave + "곳 · O 받음 " + nO + " · 없음 " + nNone +
-      ' <span class="co-legend">O 받음 · 없음 = 조회했으나 자료 없음 · - 아직 안 함</span></p>' +
+      '<p class="muted co-sum">' + esc(st.year + "년 " + st.per) + " · 거래처 " + shown.length + "곳" + (Object.keys(st.flt).length ? ' <a href="#" id="coFltClear">(거르는 중 · 모두 보기)</a>' : "") + " · 자료 폴더 있는 곳 " + nHave + "곳 · O 받음 " + nO + " · 없음 " + nNone +
+      (nNovat ? " · 부가세 해당없음 " + nNovat + "곳 뺌" : "") + ' <span class="co-legend">O 받음 · 없음 = 조회했으나 자료 없음 · - 아직 안 함</span></p>' +
       '<div class="co-wrap"><table class="co-table"><thead><tr class="co-r1">' + sth("code", "코드", "co-code") + sth("name", "상호", "co-name") + sth("type", "법인·개인") + sth("vat", "과세유형") +
-      (hasYj ? YJ.map(function (c) { return sth(c[0], c[1], "co-h"); }).join("") : "") + '<th rowspan="2">전체</th>' + grpHead + '</tr><tr class="co-r2">' +
+      (hasYj ? YJ.map(function (c) { return sth(c[0], c[1], "co-h"); }).join("") : "") + '<th rowspan="2">전체</th>' + sth("vf", "통합조회<br>검증", "co-h") + grpHead + '</tr><tr class="co-r2">' +
       items.map(function (it) { return '<th class="co-h co-g-' + it.g + '" title="' + esc(it.no + " " + it.label) + '"><b>' + esc(it.no) + "</b><br>" + esc(SHORT[it.no] || it.label) + "</th>"; }).join("") + "</tr></thead><tbody>" +
       (shown.map(function (r) {
         var p = r.col && r.col.vat[key];
         var nm = r.col ? '<a href="' + esc(r.col.folder) + '" target="_blank" rel="noopener" title="거래처 폴더 열기">' + esc(r.name) + "</a>" : esc(r.name) + ' <span class="muted">(폴더 없음)</span>';
         return "<tr" + (r.status === "수임해지" ? ' class="gone"' : "") + "><td class=\"co-code\">" + esc(r.code) + '</td><td class="co-name">' + nm + "</td><td>" + esc(r.type) + "</td><td>" + esc(r.vat) + "</td>" + yjCells(r) +
           '<td class="co-all">' + (p ? (p.zip ? '<a href="' + esc(p.zip) + '" download title="이 기간 홈택스 제공자료 전체를 zip 하나로 받아요">zip 받기</a> ' : "") +
-            '<a href="' + esc(p.folder) + '" target="_blank" rel="noopener" title="폴더 열기" class="co-fold">📁</a>' : '<span class="muted">-</span>') + "</td>" +
+            '<a href="' + esc(p.folder) + '" target="_blank" rel="noopener" title="폴더 열기" class="co-fold">📁</a>' : '<span class="muted">-</span>') + "</td>" + vfCell(r) +
           items.map(function (it, i) { var c = cell(r, it); return i && items[i - 1].g !== it.g ? c.replace('<td class="', '<td class="co-gs ') : c; }).join("") + "</tr>";
-      }).join("") || '<tr><td colspan="' + (5 + items.length + (hasYj ? YJ.length : 0)) + '" class="muted">맞는 거래처가 없어요.</td></tr>') +
+      }).join("") || '<tr><td colspan="' + (6 + items.length + (hasYj ? YJ.length : 0)) + '" class="muted">맞는 거래처가 없어요.</td></tr>') +
       "</tbody></table></div>" +
       '<p class="muted co-foot">목록 만든 때: ' + esc(C.built) + " · 훑은 폴더: " + esc(C.root) + (C.found ? "" : " <b>(폴더를 찾지 못했어요)</b>") +
       "<br>새 자료를 넣은 뒤에는 '나의 업무 노트' 폴더의 <b>수집자료_새로고침.bat</b> 을 실행하면 표가 새로 채워져요. 자료가 없다고 확인된 항목은 그 기간 '홈택스 제공자료' 폴더의 _수집기록.json 으로 '없음'이 표시돼요.</p>";
@@ -2063,11 +2109,26 @@ function main() {
     document.getElementById("coQ").oninput = function () { st.q = this.value; var pos = this.selectionStart; re(); var e = document.getElementById("coQ"); e.focus(); try { e.setSelectionRange(pos, pos); } catch (x) {} };
     document.getElementById("coY").onchange = function () { st.year = this.value; re(); };
     document.getElementById("coP").onchange = function () { st.per = this.value; re(); };
+    var fc = document.getElementById("coFltClear"); if (fc) fc.onclick = function (e) { e.preventDefault(); st.flt = {}; re(); };
     document.getElementById("coHave").onchange = function () { st.onlyHave = this.checked; re(); };
     document.getElementById("coGone").onchange = function () { st.gone = this.checked; re(); };
     document.querySelectorAll(".co-table th[data-sort]").forEach(function (th) {
-      th.onclick = function () { var k = th.getAttribute("data-sort"); if (st.sort === k) st.dir = -st.dir; else { st.sort = k; st.dir = 1; } re(); };
+      th.onclick = function (e) { if (e.target.closest(".co-flt")) return; var k = th.getAttribute("data-sort"); if (st.sort === k) st.dir = -st.dir; else { st.sort = k; st.dir = 1; } re(); };
     });
+    document.querySelectorAll(".co-flt").forEach(function (d) {
+      var k = d.getAttribute("data-f");
+      d.addEventListener("toggle", function () { if (d.open) { st.open = k; document.querySelectorAll(".co-flt[open]").forEach(function (o) { if (o !== d) o.open = false; }); } else if (st.open === k) st.open = ""; });
+      d.querySelectorAll("input").forEach(function (inp) {
+        inp.onchange = function () {
+          if (inp.hasAttribute("data-fall")) { delete st.flt[k]; re(); return; }
+          var picked = [].slice.call(d.querySelectorAll("input[data-fv]")).filter(function (x) { return x.checked; }).map(function (x) { return x.getAttribute("data-fv"); });
+          var all = d.querySelectorAll("input[data-fv]").length;
+          if (picked.length === all) delete st.flt[k]; else st.flt[k] = picked;
+          re();
+        };
+      });
+    });
+    if (!document.collectOutside) { document.collectOutside = 1; document.addEventListener("click", function (e) { if (!e.target.closest(".co-flt") && colState.open) { colState.open = ""; document.querySelectorAll(".co-flt[open]").forEach(function (o) { o.open = false; }); } }); }
   }
 
   /* ---------- 길 찾기(라우터) ---------- */

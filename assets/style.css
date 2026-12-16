@@ -448,3 +448,24 @@ body.nav-edit .nav-reset { display: block; }
 .pl-ym input { padding: 3px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; }
 .pl-ops { display: inline-flex; gap: 4px; margin-left: 6px; }
 .btn.sm { padding: 2px 8px; font-size: 12px; }
+
+/* 거르기·검증 (2026-12-16) */
+.co-flt { display: inline-block; position: relative; margin-left: 2px; vertical-align: middle; }
+.co-flt > summary { list-style: none; cursor: pointer; padding: 0 4px; border-radius: 4px; border: 1px solid transparent; font-size: 12px; color: var(--text-2); }
+.co-flt > summary::-webkit-details-marker { display: none; }
+.co-flt.on > summary { background: var(--accent); color: var(--accent-text); }
+.co-flt > summary:hover { border-color: var(--line); }
+.co-fpop { position: absolute; z-index: 30; top: 100%; left: 0; min-width: 170px; max-height: 300px; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.15); padding: 6px; text-align: left; font-weight: 400; color: var(--text); white-space: nowrap; }
+.co-fpop label { display: block; padding: 4px 6px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+.co-fpop label:hover { background: var(--surface-2); }
+.co-fpop .co-fall { border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.co-v { display: inline-block; margin-left: 3px; font-size: 11px; font-weight: 700; width: 14px; height: 14px; line-height: 14px; border-radius: 7px; text-align: center; vertical-align: 1px; }
+.co-v.ok { color: #22663a; background: #dff2e5; } .co-v.bad { color: #fff; background: #e8251a; } .co-v.un { color: #8a5a00; background: #fdebc0; }
+.co-vs { cursor: pointer; font-size: 12px; font-weight: 700; white-space: nowrap; list-style: none; }
+.co-vs::-webkit-details-marker { display: none; }
+.co-vs.ok { color: #22663a; } .co-vs.bad { color: #e8251a; } .co-vs.un { color: #8a5a00; }
+.co-vpop { min-width: 260px; }
+.co-vpop small { display: block; margin-bottom: 4px; }
+.co-vr { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; font-size: 12px; border-bottom: 1px dotted var(--line); }
+.co-vr.bad span:last-child { color: #e8251a; font-weight: 700; } .co-vr.un span:last-child { color: #8a5a00; }
+.co-v.why { color: #fff; background: #4a7bd0; } .co-vs.why { color: #2c5aa8; } .co-vr.why span:last-child { color: #2c5aa8; text-align: right; }
