@@ -1735,10 +1735,12 @@ function main() {
       li: ["거래처 급여자료(인원·지급액·원천세)와 원천세 신고내역을 월별로 맞춰 보기", "차이가 나는 달·사람을 표시"] }
   ];
   /* 계획표 (사람 요청 2026-12-14): 만들 기능을 달 단위 타임라인으로 보고 직접 고친다. 이 브라우저(localStorage)에 저장, 백업 파일로 옮길 수 있음 */
-  var PLAN_URL = "https://claude.ai/artifact/MsBcZNepxHDM98iFQirA94";  /* 모든 기기에서 같이 쓰는 계획표 (2026-12-16) */
+  var PLAN_URL = "https://claude.ai/artifact/GY37vBDKjpfC7nmDYzvfMC";  /* 모든 기기에서 같이 쓰는 계획표 (2026-12-16) */
   var PLAN_KEY = "plan-timeline";
   var PLAN_DEFAULT = [
-    { t: "자료 자동 수집 (부가세 홈택스 자료)", s: "2026-12", e: "2026-12", st: "진행", m: "17곳 1기 확정 완료, 2기 예정 시험" },
+    { t: "자료 자동 수집 (부가세 홈택스 자료)", s: "2026-12", e: "2026-12", st: "진행", m: "1기 확정·2기 예정 완료, 반기 2기 확정은 1월" },
+    { t: "법인세 검토 체크리스트", s: "2026-12", e: "2026-12", st: "완료", m: "PC 곳간에만" },
+    { t: "인건비 리포트", s: "2026-12", e: "2026-12", st: "완료", m: "자동 채우기는 급여자료 대사와 함께" },
     { t: "개인사업자 조회 (사업용 계좌·현금영수증 가산세)", s: "2027-01", e: "2027-01", st: "예정", m: "화면지도부터" },
     { t: "연말정산 소득·세액공제 체크리스트", s: "2027-01", e: "2027-01", st: "예정", m: "" },
     { t: "연말정산 계산기", s: "2027-01", e: "2027-02", st: "예정", m: "" },
@@ -1819,12 +1821,12 @@ function main() {
   }
   function viewCalculator() {
     app.innerHTML = '<h1 class="page-title">계산기 · 만들 기능</h1><p class="page-sub">질문함에 남긴 아이디어를 모아 둔 목록이에요. 클로드에게 "급여 계산기 만들어 줘"처럼 말하면 하나씩 만들어 이 자리에 붙여요. 입력한 숫자는 저장하지 않고 화면에서만 계산하게 만들어요.</p>' +
-      '<section class="card pl-card"><div class="pl-headrow"><h2 class="pl-h">계획표</h2><a class="btn" href="' + PLAN_URL + '" target="_blank" rel="noopener">계획표 열기</a></div>' +
-      '<p class="muted pl-sub">달마다 무엇을 끝낼지 보는 타임라인이에요. Claude 계획표 페이지에 저장돼서 PC·노트북·휴대폰 어디서 고쳐도 같은 내용이 보여요(claude.ai 로그인 필요).</p></section>' +
+      planCard() +
       PLANNED.map(function (x) {
         return '<div class="card placeholder"><b>' + esc(x.t) + '</b> <span class="pill soon">만들 예정</span> <span class="muted">' + esc(x.d) + '</span><ul>' +
           x.li.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") + "</ul></div>";
       }).join("");
+    planBind();
   }
 
   /* ---------- 질문 남기기 ----------
@@ -2052,7 +2054,7 @@ function main() {
       var cls = bad.some(function (x) { return x[1] === "불일치"; }) ? "bad" : bad.length ? "un" : why ? "why" : "ok";
       return '<td class="co-cell co-vf"><details class="co-multi"><summary class="co-vs ' + cls + '">' + (cls === "ok" ? "✓ " + ok + "칸 일치" : cls === "why" ? "✓ 일치 " + ok + " · 사유 " + why : (cls === "bad" ? "! " : "? ") + bad.length + "칸 확인") + '</summary><div class="co-pop co-vpop">' +
         '<b>통합조회 ↔ 받은 파일</b><small class="muted">' + esc(v.at) + "</small>" +
-        v.rows.map(function (x) { return '<div class="co-vr ' + (x[1] === "일치" ? "ok" : x[3] ? "why" : x[1] === "불일치" ? "bad" : "un") + '"><span>' + esc(x[0] + " " + (SHORT[x[0]] || "")) + "</span><span>" + esc(x[1]) + (x[2] && x[1] !== "일치" ? " · " + esc(x[2]) : "") + (x[3] ? "<br>사유: " + esc(x[3]) : "") + "</span></div>"; }).join("") +
+        v.rows.map(function (x) { return '<div class="co-vr ' + (x[1] === "일치" ? "ok" : x[3] ? "why" : x[1] === "불일치" ? "bad" : "un") + '"><span>' + esc((DISP[x[0]] || x[0]) + ". " + (SHORT[x[0]] || "")) + "</span><span>" + esc(x[1]) + (x[2] && x[1] !== "일치" ? " · " + esc(x[2]) : "") + (x[3] ? "<br>사유: " + esc(x[3]) : "") + "</span></div>"; }).join("") +
         '<a href="' + esc(v.url) + '" target="_blank" rel="noopener">금액까지 보기 (PC 파일)</a></div></details></td>';
     }
     function cell(r, it) {
@@ -2080,6 +2082,8 @@ function main() {
     });
     Object.keys(byNo).forEach(function (n) { cols.push({ no: n, label: byNo[n].label, g: "etc" }); });
     items = cols;
+    /* 화면 번호 (사람 요청 2026-12-16, (가)): 묶음 순서대로 1,2,3… 원래 칸 번호는 마우스를 올리면 보인다 */
+    var DISP = {}; items.forEach(function (it, i) { DISP[it.no] = String(i + 1); });
     var TABS = [["vat", "부가가치세 홈택스 자료"], ["corp", "법인세 홈택스 자료"], ["inc", "종소세 홈택스 자료"], ["ins", "4대보험 고지내역"]];
     app.innerHTML = '<h1 class="page-title">자료 자동 수집</h1>' +
       '<p class="page-sub">거래처 폴더에 모인 홈택스 자료를 거래처·기간별로 확인하고 바로 열어요. 칸의 O를 누르면 파일이, 상호를 누르면 그 거래처 폴더가 열려요.</p>' +
@@ -2093,7 +2097,7 @@ function main() {
       (nNovat ? " · 부가세 해당없음 " + nNovat + "곳 뺌" : "") + ' <span class="co-legend">O 받음 · 없음 = 조회했으나 자료 없음 · - 아직 안 함</span></p>' +
       '<div class="co-wrap"><table class="co-table"><thead><tr class="co-r1">' + sth("code", "코드", "co-code") + sth("name", "상호", "co-name") + sth("type", "법인·개인") + sth("vat", "과세유형") +
       (hasYj ? YJ.map(function (c) { return sth(c[0], c[1], "co-h"); }).join("") : "") + '<th rowspan="2">전체</th>' + sth("vf", "통합조회<br>검증", "co-h") + grpHead + '</tr><tr class="co-r2">' +
-      items.map(function (it) { return '<th class="co-h co-g-' + it.g + '" title="' + esc(it.no + " " + it.label) + '"><b>' + esc(it.no) + "</b><br>" + esc(SHORT[it.no] || it.label) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      items.map(function (it) { return '<th class="co-h co-g-' + it.g + '" title="' + esc("칸 번호 " + it.no + " · " + it.label) + '"><b>' + esc(DISP[it.no]) + "</b><br>" + esc(SHORT[it.no] || it.label) + "</th>"; }).join("") + "</tr></thead><tbody>" +
       (shown.map(function (r) {
         var p = r.col && r.col.vat[key];
         var nm = r.col ? '<a href="' + esc(r.col.folder) + '" target="_blank" rel="noopener" title="거래처 폴더 열기">' + esc(r.name) + "</a>" : esc(r.name) + ' <span class="muted">(폴더 없음)</span>';
@@ -2131,6 +2135,262 @@ function main() {
     if (!document.collectOutside) { document.collectOutside = 1; document.addEventListener("click", function (e) { if (!e.target.closest(".co-flt") && colState.open) { colState.open = ""; document.querySelectorAll(".co-flt[open]").forEach(function (o) { o.open = false; }); } }); }
   }
 
+
+  /* ---------- 법인세 검토 체크리스트 (2026-12-16) ----------
+     원본: '숫자곳간 작업\5. 법인세 검토\법인세 검토 공통규칙(…검토판).json' → data/corp_rules.js (수집자료_새로고침 때 만들어짐, 이 PC에만 있음)
+     체크 상태는 이 브라우저에 회사·연도별로 저장. 분개장은 브라우저 안에서만 읽고 어디에도 보내지 않는다. */
+  var corpS = { tab: "j", co: "", yr: String(new Date().getFullYear() - 1), q: "", only: "", hits: null, fname: "", open: {} };
+  var CORP_ST = ["미확인", "해당없음", "문제없음", "조정필요", "확인중"];
+  function loadCorpRules(cb) {
+    if (window.CORP_RULES) return cb(true);
+    var sc = document.createElement("script"); sc.src = "data/corp_rules.js?" + Date.now();
+    sc.onload = function () { cb(!!window.CORP_RULES); }; sc.onerror = function () { cb(false); }; document.head.appendChild(sc);
+  }
+  function corpKey() { return "corp-review:" + (corpS.co || "-") + ":" + corpS.yr; }
+  function corpLoad() { try { return JSON.parse(store(corpKey()) || "{}") || {}; } catch (e) { return {}; } }
+  function corpSave(o) { store(corpKey(), JSON.stringify(o)); }
+  function viewCorp() {
+    app.innerHTML = '<h1 class="page-title">법인세 검토 체크리스트</h1><p class="page-sub">불러오는 중이에요…</p>';
+    loadCorpRules(function (ok) {
+      if (!ok) {
+        app.innerHTML = '<h1 class="page-title">법인세 검토 체크리스트</h1><div class="card placeholder"><b>이 화면은 내 PC의 곳간에서만 열려요.</b><p class="muted" style="margin:6px 0 0">회사 검토 규칙은 인터넷(공개 저장소)에 올리지 않아요. PC 곳간에서 열고, 처음 한 번은 \'나의 업무 노트\' 폴더의 <b>수집자료_새로고침.bat</b> 을 실행해 주세요.</p></div>';
+        return;
+      }
+      corpMain();
+    });
+  }
+  function corpRe(src) { try { return src ? new RegExp(src) : null; } catch (e) { return null; } }
+  function corpRun(rows) {
+    var R = window.CORP_RULES["분개장규칙"] || [], out = {};
+    R.forEach(function (r) {
+      var acc = corpRe(r["계정이름"]), memo = r["적요"] === "" || r["적요"] == null ? null : corpRe(r["적요"]), ex = corpRe(r["적요제외"]), min = +r["금액이상"] || 0, side = r["쪽"] || "양쪽";
+      var codes = (r["계정코드"] || []).map(String), hit = [];
+      rows.forEach(function (x) {
+        if (codes.length && codes.indexOf(String(x.code)) === -1) return;
+        if (acc && !acc.test(x.acc)) return;
+        if (memo && !memo.test(x.memo)) return;
+        if (ex && x.memo && ex.test(x.memo)) return;
+        var amt = side === "차변" ? x.dr : side === "대변" ? x.cr : Math.max(x.dr, x.cr);
+        if (!(amt >= min) || !amt) return;
+        hit.push(x);
+      });
+      out[r.ID] = hit;
+    });
+    return out;
+  }
+  function corpRead(file, done) {
+    loadXlsx(function (ok) {
+      if (!ok) return done("엑셀 읽기 도구를 불러오지 못했어요.");
+      var rd = new FileReader();
+      rd.onload = function () {
+        try {
+          var wb = XLSX.read(new Uint8Array(rd.result), { type: "array" }), rows = [], found = false;
+          wb.SheetNames.forEach(function (sn) {
+            var aoa = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: "" });
+            for (var h = 0; h < Math.min(aoa.length, 15); h++) {
+              var head = aoa[h].map(function (x) { return String(x).replace(/\s/g, ""); });
+              var f = function (re) { for (var i = 0; i < head.length; i++) if (re.test(head[i])) return i; return -1; };
+              var I = { d: f(/^(일자|날짜|전표일자|거래일자|월일)$/), code: f(/^(계정)?코드$/), acc: f(/^(계정과목|계정명|계정|과목)$/), memo: f(/^적요/), dr: f(/^차변/), cr: f(/^대변/), cust: f(/^거래처/) };
+              if (I.acc < 0 || I.dr < 0 || I.cr < 0) continue;
+              found = true;
+              var num = function (v) { var n = parseFloat(String(v).replace(/[^0-9.\-]/g, "")); return isNaN(n) ? 0 : n; };
+              for (var r = h + 1; r < aoa.length; r++) {
+                var a = aoa[r], acc = String(a[I.acc] || "").trim();
+                if (!acc || /^(합계|소계|월계|누계)/.test(acc)) continue;
+                rows.push({ d: I.d < 0 ? "" : String(a[I.d]), code: I.code < 0 ? "" : String(a[I.code]).trim(), acc: acc, memo: I.memo < 0 ? "" : String(a[I.memo]).trim(), dr: num(a[I.dr]), cr: num(a[I.cr]), cust: I.cust < 0 ? "" : String(a[I.cust]).trim() });
+              }
+              break;
+            }
+          });
+          if (!found) return done("머리줄(계정과목·차변·대변)을 찾지 못했어요. 분개장 엑셀이 맞는지 확인해 주세요.");
+          done(null, rows);
+        } catch (e) { done("파일을 읽지 못했어요."); }
+      };
+      rd.readAsArrayBuffer(file);
+    });
+  }
+  function corpMain() {
+    var C = window.CORP_RULES, st = corpLoad(), S = corpS;
+    var TABS = [["j", "분개장 규칙", C["분개장규칙"] || [], C["분개장규칙_설명"]], ["s", "신고서 규칙", C["신고서규칙"] || [], C["신고서규칙_설명"]], ["a", "회계처리 규칙", C["회계처리규칙"] || [], C["회계처리규칙_설명"]]];
+    var all = [].concat(TABS[0][2], TABS[1][2], TABS[2][2]);
+    var cnt = {}; CORP_ST.forEach(function (k) { cnt[k] = 0; }); all.forEach(function (r) { cnt[(st[r.ID] && st[r.ID].s) || "미확인"]++; });
+    var done = all.length - cnt["미확인"];
+    var tab = TABS.filter(function (t) { return t[0] === S.tab; })[0];
+    var q = S.q.trim();
+    var list = tab[2].filter(function (r) {
+      var s0 = (st[r.ID] && st[r.ID].s) || "미확인";
+      if (S.only === "제안" && !r["제안"]) return false;
+      if (S.only && S.only !== "제안" && s0 !== S.only) return false;
+      if (S.only === "걸림" && !(S.hits && S.hits[r.ID] && S.hits[r.ID].length)) return false;
+      return !q || JSON.stringify(r).indexOf(q) !== -1;
+    });
+    if (S.only === "걸림") list = tab[2].filter(function (r) { return S.hits && S.hits[r.ID] && S.hits[r.ID].length; });
+    function money(v) { return v ? Math.round(v).toLocaleString("ko-KR") : ""; }
+    function rule(r) {
+      var o = st[r.ID] || {}, s0 = o.s || "미확인", h = S.hits && S.hits[r.ID];
+      var meta = [["영역", r["영역"]], ["계정", r["계정이름"]], ["적요", r["적요"]], ["제외", r["적요제외"]], ["금액", r["금액이상"] ? Number(r["금액이상"]).toLocaleString("ko-KR") + "원 이상" : ""], ["쪽", r["쪽"]]].filter(function (m) { return m[1]; });
+      var hitHtml = "";
+      if (h) {
+        var sum = h.reduce(function (a, x) { return a + Math.max(x.dr, x.cr); }, 0);
+        hitHtml = '<div class="cr-hit"><button type="button" class="cr-hbtn" data-open="' + esc(r.ID) + '">' + (h.length ? "분개장에서 " + h.length + "줄 걸림 · 합계 " + money(sum) + "원 " + (S.open[r.ID] ? "▲" : "▼") : "분개장에서 걸린 줄 없음") + "</button>" +
+          (h.length && S.open[r.ID] ? '<div class="co-wrap cr-tw"><table class="cr-t"><thead><tr><th>일자</th><th>계정</th><th>적요</th><th>거래처</th><th>차변</th><th>대변</th></tr></thead><tbody>' +
+            h.slice(0, 300).map(function (x) { return "<tr><td>" + esc(x.d) + "</td><td>" + esc(x.acc) + "</td><td>" + esc(x.memo) + "</td><td>" + esc(x.cust) + '</td><td class="co-num">' + money(x.dr) + '</td><td class="co-num">' + money(x.cr) + "</td></tr>"; }).join("") +
+            "</tbody></table>" + (h.length > 300 ? '<p class="muted">처음 300줄만 보여요.</p>' : "") + "</div>" : "") + "</div>";
+      }
+      return '<div class="card cr-rule cr-' + ({ "문제없음": "ok", "해당없음": "na", "조정필요": "bad", "확인중": "ing" }[s0] || "todo") + '" data-id="' + esc(r.ID) + '">' +
+        '<div class="cr-top"><span class="cr-id">' + esc(r.ID) + "</span><b class=\"cr-title\">" + esc(r["제목"]) + "</b>" + (r["제안"] ? '<span class="pill cr-new">Claude 제안</span>' : "") +
+        '<select class="cr-st" data-k="s" aria-label="검토 상태">' + CORP_ST.map(function (x) { return "<option" + (x === s0 ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select></div>" +
+        (meta.length ? '<div class="cr-meta">' + meta.map(function (m) { return "<span><i>" + m[0] + "</i> " + esc(m[1]) + "</span>"; }).join("") + "</div>" : "") +
+        (r["판단"] ? '<p class="cr-p">' + esc(r["판단"]) + "</p>" : "") +
+        ((r["조정"] || r["근거"]) ? '<p class="cr-p muted">' + (r["조정"] ? "조정: " + esc(r["조정"]) : "") + (r["조정"] && r["근거"] ? " · " : "") + (r["근거"] ? "근거: " + esc(r["근거"]) : "") + "</p>" : "") +
+        (r["원천세"] ? '<p class="cr-p cr-wht">원천세: ' + esc(r["원천세"]) + "</p>" : "") +
+        (r["검토의견"] ? '<p class="cr-p cr-op">검토의견: ' + esc(r["검토의견"]) + "</p>" : "") +
+        hitHtml +
+        '<input class="cr-memo" data-k="m" placeholder="메모 (판정 근거, 조정 금액 등)" value="' + esc(o.m || "") + '"></div>';
+    }
+    app.innerHTML = '<h1 class="page-title">법인세 검토 체크리스트</h1>' +
+      '<p class="page-sub">공통 규칙을 회사·사업연도별로 하나씩 확인해요. 상태와 메모는 이 PC 브라우저에 저장돼요. 분개장 엑셀을 넣으면 분개장 규칙에 걸리는 줄을 바로 보여 줘요(파일은 브라우저 안에서만 읽고 어디에도 보내지 않아요).</p>' +
+      '<div class="card co-filter"><label>회사 <input id="crCo" placeholder="거래처 코드 또는 이름" value="' + esc(S.co) + '"></label><label>사업연도 <input id="crYr" inputmode="numeric" style="width:90px" value="' + esc(S.yr) + '"></label>' +
+      '<label>찾기 <input id="crQ" placeholder="제목·계정·조문" value="' + esc(S.q) + '"></label>' +
+      '<label>보기 <select id="crOnly"><option value="">전체</option>' + CORP_ST.map(function (x) { return "<option" + (S.only === x ? " selected" : "") + ">" + x + "</option>"; }).join("") + '<option value="제안"' + (S.only === "제안" ? " selected" : "") + '>Claude 제안만</option>' + (S.hits ? '<option value="걸림"' + (S.only === "걸림" ? " selected" : "") + ">분개장에 걸린 규칙만</option>" : "") + "</select></label>" +
+      '<label class="btn ghost cr-file">분개장 엑셀 넣기<input type="file" id="crFile" accept=".xlsx,.xls,.csv" hidden></label><span class="muted" id="crMsg">' + (S.fname ? esc(S.fname) + " 검사함" : "") + "</span></div>" +
+      '<div class="cr-prog"><div class="cr-bar"><span style="width:' + (all.length ? Math.round(done / all.length * 100) : 0) + '%"></span></div><span>' + done + " / " + all.length + "개 확인 · " +
+        ["조정필요", "확인중", "문제없음", "해당없음"].map(function (k) { return k + " " + cnt[k]; }).join(" · ") + "</span></div>" +
+      '<div class="co-tabs">' + TABS.map(function (t) { return '<button type="button" class="co-tab' + (t[0] === S.tab ? " on" : "") + '" data-tab="' + t[0] + '">' + t[1] + " <small>" + t[2].length + "</small></button>"; }).join("") + "</div>" +
+      (tab[3] ? '<p class="muted cr-desc">' + esc(tab[3]) + "</p>" : "") +
+      (C["검토요약"] && S.tab === "j" ? '<div class="card cr-sumop"><b>검토 의견 요약 (Claude, 사람 확인 전)</b><ul>' + C["검토요약"].map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : "") +
+      (list.map(rule).join("") || '<p class="muted">맞는 규칙이 없어요.</p>') +
+      '<p class="muted co-foot">규칙 파일: ' + esc(C["_파일"] || "") + " · 판: " + esc(C["판"] || "") + "<br>규칙을 고치려면 '숫자곳간 작업\\5. 법인세 검토' 의 JSON 을 고친 뒤 수집자료_새로고침.bat 을 실행하세요.</p>";
+    function re() { var y = window.scrollY; corpMain(); window.scrollTo(0, y); }
+    document.querySelectorAll(".co-tab[data-tab]").forEach(function (b) { b.onclick = function () { S.tab = b.getAttribute("data-tab"); re(); }; });
+    document.getElementById("crCo").onchange = function () { S.co = this.value.trim(); re(); };
+    document.getElementById("crYr").onchange = function () { S.yr = this.value.trim(); re(); };
+    document.getElementById("crQ").onchange = function () { S.q = this.value; re(); };
+    document.getElementById("crOnly").onchange = function () { S.only = this.value; re(); };
+    document.getElementById("crFile").onchange = function () {
+      var f = this.files[0]; if (!f) return; document.getElementById("crMsg").textContent = "읽는 중…";
+      corpRead(f, function (err, rows) {
+        if (err) { document.getElementById("crMsg").textContent = err; return; }
+        S.hits = corpRun(rows); S.fname = f.name + " (" + rows.length.toLocaleString("ko-KR") + "줄)"; S.tab = "j"; re();
+      });
+    };
+    document.querySelectorAll(".cr-hbtn").forEach(function (b) { b.onclick = function () { var k = b.getAttribute("data-open"); S.open[k] = !S.open[k]; re(); }; });
+    document.querySelectorAll(".cr-rule [data-k]").forEach(function (el) {
+      el.onchange = function () {
+        var id = el.closest(".cr-rule").getAttribute("data-id"), o = corpLoad();
+        o[id] = o[id] || {}; o[id][el.getAttribute("data-k")] = el.value; o[id].t = new Date().toISOString().slice(0, 10); corpSave(o);
+        if (el.getAttribute("data-k") === "s") re();
+      };
+    });
+  }
+
+
+  /* ---------- 인건비 리포트 (2026-12-16) ----------
+     거래처에 매달 보내는 인건비 리포트. 자료는 이 PC 브라우저에 회사별로 저장(어디에도 보내지 않음). 처음엔 예시 숫자가 들어 있다.
+     다음 단계: 원천세 신고 금액과 대사 (만들 기능.md) */
+  var PR_TYPES = [["w", "근로소득", "#8cc3ad"], ["d", "일용근로소득", "#c3e2d4"], ["b", "사업소득", "#f4d699"], ["e", "기타소득", "#f0b9a0"], ["i", "이자소득", "#c3cce3"], ["v", "배당소득", "#d7c6e6"], ["r", "퇴직소득", "#c9ced3"]];
+  var PR_EXTRA = [["n", "근로소득자 수(명)"], ["ins", "4대보험 근로자 부담"], ["tax", "소득세+지방소득세"]];
+  var prS = { co: "", edit: false };
+  function prMonths(ym) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7), out = []; for (var k = 11; k >= 0; k--) { var mm = m - k, yy = y; while (mm < 1) { mm += 12; yy--; } out.push(yy + "-" + (mm < 10 ? "0" : "") + mm); } return out; }
+  function prSample(ym) {
+    var o = { co: "예시 주식회사", ym: ym, m: {}, people: [{ name: "예시 직원A", in: ym + "-03", out: "" }, { name: "예시 직원B", in: "2025-04-01", out: ym + "-20" }], sample: true };
+    prMonths(ym).forEach(function (k, i) {
+      var w = 38000000 + i * 450000 + (i % 3) * 900000;
+      o.m[k] = { w: w, d: i % 4 === 0 ? 1200000 : 0, b: 3300000, e: i === 6 ? 800000 : 0, i: 0, v: i === 3 ? 10000000 : 0, r: i === 8 ? 15000000 : 0, n: 11 + Math.floor(i / 4), ins: Math.round(w * 0.094), tax: Math.round(w * 0.045) };
+    });
+    return o;
+  }
+  function prKey(co) { return "payreport:" + (co || "예시"); }
+  function prList() { try { return JSON.parse(store("payreport-list") || "[]") || []; } catch (e) { return []; } }
+  function prLoad(co) { try { var x = JSON.parse(store(prKey(co)) || "null"); if (x) return x; } catch (e) {} var d = new Date(), ym = prS.ym || (d.getFullYear() + "-" + (d.getMonth() < 9 ? "0" : "") + (d.getMonth() + 1)); return prSample(ym); }
+  function prSave(o) { store(prKey(prS.co), JSON.stringify(o)); var l = prList(); if (prS.co && l.indexOf(prS.co) === -1) { l.push(prS.co); store("payreport-list", JSON.stringify(l)); } }
+  function prTot(x) { return x ? PR_TYPES.reduce(function (a, t) { return a + (+x[t[0]] || 0); }, 0) : 0; }
+  function prMil(v) { return v ? (Math.round(v / 100000) / 10).toLocaleString("ko-KR") : "0"; }
+  function prWon(v) { return v ? Math.round(v).toLocaleString("ko-KR") : "-"; }
+  function viewPayReport() {
+    var o = prLoad(prS.co), ms = prMonths(o.ym), cur = o.m[o.ym] || {}, yr = o.ym.slice(0, 4);
+    var ytd = ms.filter(function (k) { return k.slice(0, 4) === yr; });
+    function sum(keys, f) { return keys.reduce(function (a, k) { return a + f(o.m[k] || {}); }, 0); }
+    var curTot = prTot(cur), curIns = +cur.ins || 0, curTax = +cur.tax || 0;
+    var yTot = sum(ytd, prTot), yIns = sum(ytd, function (x) { return +x.ins || 0; }), yTax = sum(ytd, function (x) { return +x.tax || 0; });
+    var prev = o.m[prMonths(o.ym)[10]] || {}, diff = curTot - prTot(prev);
+    var max = Math.max.apply(null, ms.map(function (k) { return prTot(o.m[k]); }).concat([1]));
+    var maxN = Math.max.apply(null, ms.map(function (k) { return +(o.m[k] || {}).n || 0; }).concat([1]));
+    var bars = ms.map(function (k) {
+      var x = o.m[k] || {}, t = prTot(x);
+      return '<div class="pr-col' + (k === o.ym ? " now" : "") + '"><span class="pr-v">' + prMil(t) + '</span><div class="pr-stack" style="height:' + Math.round(t / max * 100) + '%">' +
+        PR_TYPES.filter(function (ty) { return +x[ty[0]]; }).map(function (ty) { var v = +x[ty[0]], px = v / max * 235; return '<i style="background:' + ty[2] + ";flex:" + v + '" title="' + esc(ty[1] + " " + prWon(v) + "원") + '">' + (px >= 11 ? prMil(v) : "") + "</i>"; }).join("") +
+        '</div><span class="pr-m">' + (+k.slice(5)) + "월</span></div>";
+    }).join("");
+    var hv = ms.map(function (k) { return +(o.m[k] || {}).n || 0; }), hMin = Math.min.apply(null, hv), hMax = Math.max.apply(null, hv), hSpan = Math.max(hMax - hMin, 1);
+    var hx = function (i) { return 50 + i * 100; }, hy = function (v) { return 30 + (1 - (v - hMin) / hSpan) * 60; };
+    var heads = '<svg class="pr-line" viewBox="0 0 1200 130" preserveAspectRatio="none" aria-label="최근 12개월 근로소득자 수"><polyline fill="none" stroke="#6fae95" stroke-width="2.5" vector-effect="non-scaling-stroke" points="' + hv.map(function (v, i) { return hx(i) + "," + hy(v); }).join(" ") + '"/></svg>' +
+      '<div class="pr-lpts">' + hv.map(function (v, i) { return '<span class="' + (ms[i] === o.ym ? "now" : "") + '" style="left:' + (hx(i) / 12) + "%;top:" + (hy(v) / 130 * 100) + '%"><b>' + v + "명</b></span>"; }).join("") + "</div>" +
+      '<div class="pr-lm">' + ms.map(function (k) { return '<span class="' + (k === o.ym ? "now" : "") + '">' + (+k.slice(5)) + "월</span>"; }).join("") + "</div>";
+    var used = PR_TYPES.filter(function (t) { return ms.some(function (k) { return +(o.m[k] || {})[t[0]]; }); });
+    var tbl = '<table class="pr-t"><thead><tr><th>귀속월</th>' + PR_TYPES.map(function (t) { return "<th>" + t[1] + "</th>"; }).join("") + "<th>합계</th></tr></thead><tbody>" +
+      ms.map(function (k) { var x = o.m[k] || {}; return "<tr" + (k === o.ym ? ' class="now"' : "") + "><td>" + k + "</td>" + PR_TYPES.map(function (t) { return "<td>" + prWon(+x[t[0]]) + "</td>"; }).join("") + "<td><b>" + prWon(prTot(x)) + "</b></td></tr>"; }).join("") +
+      "<tr class=\"tot\"><td>12개월 합계</td>" + PR_TYPES.map(function (t) { return "<td>" + prWon(sum(ms, function (x) { return +x[t[0]] || 0; })) + "</td>"; }).join("") + "<td><b>" + prWon(sum(ms, prTot)) + "</b></td></tr></tbody></table>";
+    var ins = o.people.filter(function (p) { return p.in && p.in.slice(0, 7) === o.ym; }), outs = o.people.filter(function (p) { return p.out && p.out.slice(0, 7) === o.ym; });
+    var insY = o.people.filter(function (p) { return p.in && p.in.slice(0, 4) === yr && p.in.slice(0, 7) < o.ym; }), outsY = o.people.filter(function (p) { return p.out && p.out.slice(0, 4) === yr && p.out.slice(0, 7) < o.ym; });
+    function plist(a, withOut) { return a.length ? a.map(function (p) { return "<tr><td>" + esc(p.name) + "</td><td>" + esc(p.in || "") + "</td>" + (withOut ? "<td>" + esc(p.out || "") + "</td>" : "") + "</tr>"; }).join("") : '<tr><td colspan="' + (withOut ? 3 : 2) + '" class="muted">없음</td></tr>'; }
+    var kpi = function (lab, v, sub) { return '<div class="pr-k"><span>' + lab + "</span><b>" + prWon(v) + "<small>원</small></b>" + (sub ? "<em>" + sub + "</em>" : "") + "</div>"; };
+    var report =
+      '<div class="pr-page"><header class="pr-hd"><div><small>인건비 리포트</small><h2>' + esc(o.ym.slice(0, 4)) + "년 " + (+o.ym.slice(5)) + "월</h2></div><div class=\"pr-co\">" + esc(o.co || "") + "</div></header>" +
+      '<p class="pr-note">인건비 총액은 회사가 지급한 모든 소득(근로·일용근로·사업·기타·이자·배당·퇴직)의 합계예요.</p>' +
+      '<div class="pr-big"><div class="pr-hero"><span>이번 달 인건비 총액</span><b>' + prWon(curTot) + "<small>원</small></b><em>" + (diff >= 0 ? "▲ " : "▼ ") + "전월보다 " + prWon(Math.abs(diff)) + "원 " + (diff >= 0 ? "늘었어요" : "줄었어요") + "</em></div>" +
+        '<div class="pr-ks">' + kpi("4대보험 징수액", curIns, "근로자 부담분") + kpi("소득세·지방소득세", curTax) + kpi("실지급액", curTot - curIns - curTax, "총액 − 보험 − 세금") + "</div></div>" +
+      '<h3 class="pr-h3">' + yr + "년 누계 <small>1월 ~ " + (+o.ym.slice(5)) + "월</small></h3>" +
+      '<div class="pr-ks four">' + kpi("인건비 총액", yTot) + kpi("4대보험 징수액", yIns) + kpi("소득세·지방소득세", yTax) + kpi("실지급액", yTot - yIns - yTax) + "</div>" +
+      '<h3 class="pr-h3">최근 12개월 소득 종류별 지급 <small>' + ms[0] + " ~ " + ms[11] + " · 단위 백만원</small></h3>" +
+      '<div class="pr-chart">' + bars + '</div><div class="pr-leg">' + used.map(function (t) { return '<span><i style="background:' + t[2] + '"></i>' + t[1] + "</span>"; }).join("") + "</div>" +
+      '<h3 class="pr-h3">최근 12개월 근로소득자 수 변동 <small>명</small></h3><div class="pr-heads">' + heads + "</div>" +
+      '<footer class="pr-ft">1 / 2</footer></div>' +
+      '<div class="pr-page"><header class="pr-hd thin"><div><small>인건비 리포트</small><h2>' + esc(o.ym.slice(0, 4)) + "년 " + (+o.ym.slice(5)) + "월 · 상세</h2></div><div class=\"pr-co\">" + esc(o.co || "") + "</div></header>" +
+      '<h3 class="pr-h3">월별 집계표 <small>소득 종류별 · 원</small></h3><div class="pr-tw">' + tbl + "</div>" +
+      '<h3 class="pr-h3">' + yr + "년 입·퇴사 <small>이번 달 입사 " + ins.length + "명 · 퇴사 " + outs.length + "명 · 증감 " + (ins.length - outs.length >= 0 ? "+" : "") + (ins.length - outs.length) + "명</small></h3>" +
+      '<div class="pr-io"><h4 class="pr-io-h">당월 <small>' + o.ym + '</small></h4><div><h5>입사</h5><table class="pr-t sm"><thead><tr><th>성명</th><th>입사일</th></tr></thead><tbody>' + plist(ins) + "</tbody></table></div>" +
+      '<div><h5>퇴사</h5><table class="pr-t sm"><thead><tr><th>성명</th><th>입사일</th><th>퇴사일</th></tr></thead><tbody>' + plist(outs, true) + "</tbody></table></div>" +
+      '<h4 class="pr-io-h">이전 기간 <small>' + (+o.ym.slice(5) > 1 ? yr + "년 1월 ~ " + (+o.ym.slice(5) - 1) + "월 · 입사 " + insY.length + "명 · 퇴사 " + outsY.length + "명" : "없음 (1월 기준)") + '</small></h4><div><h5>입사</h5><table class="pr-t sm"><thead><tr><th>성명</th><th>입사일</th></tr></thead><tbody>' + plist(insY) + "</tbody></table></div>" +
+      '<div><h5>퇴사</h5><table class="pr-t sm"><thead><tr><th>성명</th><th>입사일</th><th>퇴사일</th></tr></thead><tbody>' + plist(outsY, true) + "</tbody></table></div></div>" +
+      '<p class="pr-note">급여대장·일용직·사업소득·기타소득·이자·배당·퇴직소득 지급대장의 합계로 작성했어요.</p><footer class="pr-ft">2 / 2</footer></div>';
+    var editor = !prS.edit ? "" :
+      '<div class="card pr-ed"><h3>자료 넣기 <small class="muted">원 단위 숫자 · 엑셀에서 같은 순서로 복사해 첫 칸에 붙여 넣어도 돼요</small></h3>' +
+      '<div class="co-wrap"><table class="pr-in"><thead><tr><th>귀속월</th>' + PR_TYPES.concat(PR_EXTRA).map(function (t) { return "<th>" + t[1] + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      ms.map(function (k) { var x = o.m[k] || {}; return "<tr><td>" + k + "</td>" + PR_TYPES.concat(PR_EXTRA).map(function (t) { return '<td><input inputmode="numeric" data-m="' + k + '" data-k="' + t[0] + '" value="' + (x[t[0]] ? x[t[0]] : "") + '"></td>'; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" +
+      '<h3>입·퇴사자</h3><div class="pr-pp">' + o.people.map(function (p, i) { return '<div><input data-p="' + i + '" data-f="name" placeholder="성명" value="' + esc(p.name) + '"><input type="date" data-p="' + i + '" data-f="in" value="' + esc(p.in || "") + '" aria-label="입사일"><input type="date" data-p="' + i + '" data-f="out" value="' + esc(p.out || "") + '" aria-label="퇴사일"><button type="button" class="btn ghost sm" data-pdel="' + i + '">지우기</button></div>'; }).join("") +
+      '</div><button type="button" class="btn ghost sm" id="prAddP">+ 사람 더하기</button></div>';
+    var cos = prList();
+    app.innerHTML = '<h1 class="page-title">인건비 리포트</h1>' +
+      '<p class="page-sub">거래처에 매달 보내는 인건비 리포트예요. 회사를 고르고 자료를 넣으면 바로 그려지고, \'PDF로 저장\'으로 2쪽 A4가 나와요. 자료는 이 PC 브라우저에만 저장돼요.' + (o.sample ? " <b>지금 보이는 숫자는 예시예요.</b>" : "") + "</p>" +
+      '<div class="card co-filter pr-bar"><label>회사 <input id="prCo" list="prCos" placeholder="회사 이름" value="' + esc(prS.co) + '"><datalist id="prCos">' + cos.map(function (c) { return '<option value="' + esc(c) + '">'; }).join("") + "</datalist></label>" +
+      '<label>기준월 <input type="month" id="prYm" value="' + esc(o.ym) + '"></label>' +
+      '<button type="button" class="btn ghost" id="prEdit">' + (prS.edit ? "자료 넣기 닫기" : "자료 넣기") + '</button><button type="button" class="btn" id="prPdf">PDF로 저장</button>' +
+      (o.sample ? "" : '<button type="button" class="btn ghost" id="prClear">이 회사 자료 비우기</button>') + "</div>" + editor + '<div class="pr-wrap" id="prReport">' + report + "</div>";
+    function re() { var y = window.scrollY; viewPayReport(); window.scrollTo(0, y); }
+    function touch() { if (o.sample) { o.sample = false; o.m = {}; o.people = []; o.co = prS.co; } }
+    document.getElementById("prCo").onchange = function () { prS.co = this.value.trim(); re(); };
+    document.getElementById("prYm").onchange = function () { if (!this.value) return; prS.ym = this.value; if (!o.sample) { o.ym = this.value; prSave(o); } re(); };
+    document.getElementById("prEdit").onclick = function () { prS.edit = !prS.edit; re(); };
+    document.getElementById("prPdf").onclick = function () { document.body.classList.add("pr-printing"); var t = document.title; document.title = "인건비 리포트_" + o.ym + (o.co ? "_" + o.co : ""); window.print(); setTimeout(function () { document.body.classList.remove("pr-printing"); document.title = t; }, 600); };
+    var clr = document.getElementById("prClear"); if (clr) clr.onclick = function () { if (confirm("'" + (prS.co || "") + "' 자료를 모두 지울까요?")) { store(prKey(prS.co), ""); re(); } };
+    document.querySelectorAll(".pr-in input").forEach(function (el) {
+      el.onpaste = function (e) {
+        var t = (e.clipboardData || window.clipboardData).getData("text"); if (t.indexOf("\t") === -1 && t.indexOf("\n") === -1) return;
+        e.preventDefault(); touch(); var keys = PR_TYPES.concat(PR_EXTRA).map(function (x) { return x[0]; }), r0 = ms.indexOf(el.dataset.m), c0 = keys.indexOf(el.dataset.k);
+        t.replace(/\r/g, "").split("\n").filter(function (l) { return l.trim(); }).forEach(function (line, ri) {
+          var k = ms[r0 + ri]; if (!k) return; o.m[k] = o.m[k] || {};
+          line.split("\t").forEach(function (v, ci) { var kk = keys[c0 + ci]; if (kk) o.m[k][kk] = +String(v).replace(/[^0-9.\-]/g, "") || 0; });
+        });
+        prSave(o); re();
+      };
+      el.onchange = function () { touch(); o.m[el.dataset.m] = o.m[el.dataset.m] || {}; o.m[el.dataset.m][el.dataset.k] = +el.value.replace(/[^0-9.\-]/g, "") || 0; prSave(o); re(); };
+    });
+    document.querySelectorAll(".pr-pp [data-p]").forEach(function (el) { el.onchange = function () { touch(); var p = o.people[+el.dataset.p]; if (p) { p[el.dataset.f] = el.value; prSave(o); re(); } }; });
+    document.querySelectorAll("[data-pdel]").forEach(function (b) { b.onclick = function () { touch(); o.people.splice(+b.dataset.pdel, 1); prSave(o); re(); }; });
+    var ap = document.getElementById("prAddP"); if (ap) ap.onclick = function () { touch(); o.people.push({ name: "", in: o.ym + "-01", out: "" }); prSave(o); re(); };
+  }
+
   /* ---------- 길 찾기(라우터) ---------- */
   function route() {
     var h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
@@ -2147,6 +2407,8 @@ function main() {
     else if (nav === "calculator") viewCalculator();
     else if (nav === "payroll") viewPayroll();
     else if (nav === "collect") viewCollect();
+    else if (nav === "corp") viewCorp();
+    else if (nav === "payreport") viewPayReport();
     else if (nav === "ask") viewAsk();
     else { nav = "home"; viewHome(); }
     document.querySelectorAll(".sidenav a").forEach(function (a) { a.classList.toggle("active", a.dataset.nav === nav); });
