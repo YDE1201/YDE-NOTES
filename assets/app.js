@@ -1785,9 +1785,11 @@ function main() {
     var list = planLoad(), msg = document.getElementById("plMsg");
     function redraw() { var c = document.getElementById("planCard"); c.outerHTML = planCard(); planBind(); }
     var q = function (id) { return document.getElementById(id); };
+    /* 기한(끝 달)을 정하면 끝 달 → 시작 달 순으로 다시 줄 세움. 같은 달끼리는 손으로 정한 순서 유지 (2026-12-21) */
+    function bySchedule() { list.sort(function (a, b) { return (a.e || "9999").localeCompare(b.e || "9999") || (a.s || "9999").localeCompare(b.s || "9999"); }); }
     if (q("plEdit")) q("plEdit").onclick = function () { planEditing = true; redraw(); };
     if (q("plDone")) q("plDone").onclick = function () { planEditing = false; redraw(); };
-    if (q("plAdd")) q("plAdd").onclick = function () { var n = new Date(), ym = n.getFullYear() + "-" + (n.getMonth() < 9 ? "0" : "") + (n.getMonth() + 1); list.push({ t: "새 할 일", s: ym, e: ym, st: "예정", m: "" }); planSave(list); redraw(); };
+    if (q("plAdd")) q("plAdd").onclick = function () { var n = new Date(), ym = n.getFullYear() + "-" + (n.getMonth() < 9 ? "0" : "") + (n.getMonth() + 1); list.push({ t: "새 할 일", s: ym, e: ym, st: "예정", m: "" }); bySchedule(); planSave(list); redraw(); };
     if (q("plReset")) q("plReset").onclick = function () { if (confirm("지금 계획표를 지우고 처음 계획으로 돌릴까요?")) { planSave(PLAN_DEFAULT.slice()); redraw(); } };
     if (q("plExport")) q("plExport").onclick = function () {
       var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(list, null, 1)], { type: "application/json" }));
@@ -1805,7 +1807,9 @@ function main() {
           var k = el.dataset.k; list[i][k] = el.value;
           if (k === "s" && list[i].e && list[i].e < el.value) list[i].e = el.value;
           if (k === "e" && list[i].s && list[i].s > el.value) list[i].s = el.value;
-          planSave(list); if (k !== "t" && k !== "m") redraw(); else msg.textContent = "저장했어요.";
+          if (k === "s" || k === "e") bySchedule();
+          planSave(list);
+          if (k !== "t" && k !== "m") { redraw(); if (k === "s" || k === "e") document.getElementById("plMsg").textContent = "기한 순서로 다시 줄 세웠어요. ▲▼로 바꿀 수 있어요."; } else msg.textContent = "저장했어요.";
         };
       });
       tr.querySelectorAll("[data-op]").forEach(function (b) {
