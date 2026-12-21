@@ -2391,6 +2391,24 @@ function main() {
     var ap = document.getElementById("prAddP"); if (ap) ap.onclick = function () { touch(); o.people.push({ name: "", in: o.ym + "-01", out: "" }); prSave(o); re(); };
   }
 
+
+  /* ---------- 연말정산 체크리스트 (2026-12-21) ----------
+     '숫자곳간 작업\4. 연말정산\2026년 귀속 연말정산 근로자 질문지.html' 을 수집자료_새로고침 때 yearend/questionnaire-2026.html 로 복사해 보여 줌.
+     근로자가 답한 내용은 그 근로자 브라우저에만 저장되고 'PDF로 저장'으로 제출. */
+  function viewYearend() {
+    var y = "2026", url = "yearend/questionnaire-" + y + ".html";
+    app.innerHTML = '<h1 class="page-title">연말정산 체크리스트</h1>' +
+      '<p class="page-sub">' + y + '년 귀속 근로자 질문지예요. 항목마다 \'신청함 / 신청 안 함\'과 요건 질문에 답하면 공제 가능 여부가 바로 보이고, 맨 아래 \'PDF로 저장\'으로 제출용 파일이 나와요. 답은 입력한 브라우저에만 저장되고 어디에도 보내지 않아요.</p>' +
+      '<div class="card co-filter"><a class="btn" href="' + url + '" target="_blank" rel="noopener">새 창으로 열기</a>' +
+      '<button type="button" class="btn ghost" id="ysCopy">링크 복사 (직원에게 보내기)</button><span class="muted" id="ysMsg" role="status"></span></div>' +
+      '<iframe class="ys-frame" src="' + url + '" title="' + y + '년 귀속 연말정산 근로자 질문지"></iframe>';
+    document.getElementById("ysCopy").onclick = function () {
+      var full = new URL(url, location.href).href, m = document.getElementById("ysMsg");
+      if (/^file:/.test(full)) { m.textContent = "PC 곳간 주소는 직원이 열 수 없어요. 인터넷판 곳간에서 복사하거나, 파일을 메일로 보내 주세요."; return; }
+      (navigator.clipboard ? navigator.clipboard.writeText(full) : Promise.reject()).then(function () { m.textContent = "복사했어요."; }, function () { m.textContent = full; });
+    };
+  }
+
   /* ---------- 길 찾기(라우터) ---------- */
   function route() {
     var h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
@@ -2408,6 +2426,7 @@ function main() {
     else if (nav === "payroll") viewPayroll();
     else if (nav === "collect") viewCollect();
     else if (nav === "corp") viewCorp();
+    else if (nav === "yearend") viewYearend();
     else if (nav === "payreport") viewPayReport();
     else if (nav === "ask") viewAsk();
     else { nav = "home"; viewHome(); }

@@ -567,3 +567,6 @@ body.nav-edit .nav-reset { display: block; }
   body.pr-printing .pr-page { border: 0; border-radius: 0; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body.pr-printing .pr-page:last-child { break-after: auto; }
 }
+
+/* 연말정산 체크리스트 (2026-12-21) */
+.ys-frame { width: 100%; height: calc(100vh - 230px); min-height: 640px; border: 1px solid var(--line); border-radius: 12px; background: #fff; margin-top: 10px; }
