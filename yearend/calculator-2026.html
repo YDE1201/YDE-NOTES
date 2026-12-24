@@ -548,15 +548,15 @@ function resCard(title, r, p) {
     ["인적공제 (" + r.nPer + "명" + (r.extra ? " + 추가공제" : "") + ")", -r.personal, "s"], ["국민연금", -r.ins.np, "s"]
   ];
   if (x.itemized) rows.push(["건강·장기요양·고용보험", -(r.ins.hi + r.ins.ei), "s"]);
-  if (r.cd.ded) rows.push(["신용카드 등 소득공제", -r.cd.ded, "s"]);
-  if (r.housing) rows.push(["주택청약 소득공제", -r.housing, "s"]);
   if (x.lease) rows.push(["전세대출 원리금 상환액 공제", -x.lease, "s"]);
   if (x.mort) rows.push(["장기주택저당차입금 이자", -x.mort, "s"]);
+  if (r.housing) rows.push(["주택청약 소득공제", -r.housing, "s"]);
+  if (r.cd.ded) rows.push(["신용카드 등 소득공제", -r.cd.ded, "s"]);
   if (x.xDed) rows.push(["그 밖의 소득공제", -x.xDed, "s"]);
   var odSum = r.cd.ded + r.housing + x.mort + x.lease + x.xDed;
   if (odSum > x.other) rows.push(["(소득공제 종합한도 2,500만원 초과분 " + won(odSum - x.other) + "원 제외)", 0, "s"]);
   rows.push(["과세표준 (세율 " + Math.round(r.rate * 100) + "% 구간)", x.base, "t"], ["산출세액", x.calc, "t"]);
-  var CRN = { labor: "근로소득세액공제", child: "자녀세액공제", marry: "혼인세액공제", pension: "연금계좌세액공제", hometown: "고향사랑기부금", ins: "보험료 세액공제", med: "의료비 세액공제", edu: "교육비 세액공제", don: "기부금 세액공제", rent: "월세 세액공제", std: "표준세액공제 (13만원)", xCr: "그 밖의 세액공제·감면" };
+  var CRN = { labor: "근로소득세액공제", child: "자녀세액공제", pension: "연금계좌세액공제", ins: "보험료 세액공제", med: "의료비 세액공제", edu: "교육비 세액공제", don: "기부금 세액공제", hometown: "고향사랑기부금", std: "표준세액공제 (13만원)", rent: "월세 세액공제", marry: "혼인세액공제", xCr: "그 밖의 세액공제·감면" };
   for (var k in CRN) if (cr[k]) rows.push([CRN[k], -cr[k], "s"]);
   if (x.crSum > x.used) rows.push(["(세액보다 많아 못 쓴 공제 " + won(x.crSum - x.used) + "원)", 0, "s"]);
   rows.push(["결정세액 (소득세)", x.det, "t"]);
