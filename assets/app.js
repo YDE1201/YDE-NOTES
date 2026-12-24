@@ -2413,6 +2413,20 @@ function main() {
     };
   }
 
+  /* 연말정산 계산기 (2026-12-24): 숫자곳간 작업\4. 연말정산\2026년 귀속 연말정산 계산기.html → yearend/calculator-2026.html. 블로그 공유용 공개 주소가 있음 */
+  function viewTaxCalc() {
+    var y = "2026", url = "yearend/calculator-" + y + ".html", pub = "https://yde1201.github.io/YDE-NOTES/" + url;
+    app.innerHTML = '<h1 class="page-title">연말정산 계산기</h1>' +
+      '<p class="page-sub">' + y + '년 귀속 연말정산을 대략 계산하고, 맞벌이 부부는 부양가족을 누구에게 넣는 게 유리한지 비교해요. 블로그 댓글에는 아래 \'공개 링크 복사\'로 나오는 주소를 붙이면 돼요(곳간 비밀번호 없이 이 계산기만 열려요).</p>' +
+      '<div class="card co-filter"><a class="btn" href="' + url + '" target="_blank" rel="noopener">새 창으로 열기</a>' +
+      '<button type="button" class="btn ghost" id="tcCopy">공개 링크 복사 (블로그용)</button><span class="muted" id="tcMsg" role="status"></span></div>' +
+      '<iframe class="ys-frame" src="' + url + '" title="' + y + '년 귀속 연말정산 계산기"></iframe>';
+    document.getElementById("tcCopy").onclick = function () {
+      var m = document.getElementById("tcMsg");
+      (navigator.clipboard ? navigator.clipboard.writeText(pub) : Promise.reject()).then(function () { m.textContent = "복사했어요: " + pub; }, function () { m.textContent = pub; });
+    };
+  }
+
   /* ---------- 길 찾기(라우터) ---------- */
   function route() {
     var h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
@@ -2431,6 +2445,7 @@ function main() {
     else if (nav === "collect") viewCollect();
     else if (nav === "corp") viewCorp();
     else if (nav === "yearend") viewYearend();
+    else if (nav === "taxcalc") viewTaxCalc();
     else if (nav === "payreport") viewPayReport();
     else if (nav === "ask") viewAsk();
     else { nav = "home"; viewHome(); }
