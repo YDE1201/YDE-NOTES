@@ -2427,6 +2427,28 @@ function main() {
     };
   }
 
+  /* 경리 관리 양식 (2026-12-26): '숫자곳간 작업\6. 경리 관리 양식' 의 예시·빈 양식 두 파일만 files/ 로 복사해 내려받게 함 */
+  function viewLedger() {
+    var SH = [
+      ["시작하기", "사용법과 회사 목록. 처음 한 번 회사 정보를 넣어요."],
+      ["월간보고", "대표 보고용 한 장. 다른 시트에서 자동으로 모여요."],
+      ["자금현황", "통장·카드별 잔액과 이번 달 자금 흐름을 봐요."],
+      ["입출금", "통장 입출금 내역을 적는 곳이에요. 대부분의 숫자가 여기서 출발해요."],
+      ["매출매입", "세금계산서·카드 매출과 매입을 거래처별로 적어요."],
+      ["채권채무", "받을 돈(미수금)과 줄 돈(미지급금)을 거래처별로 관리해요."],
+      ["송금요청", "송금 전에 대표 승인을 받은 기록을 남겨요."],
+      ["프리랜서", "3.3% 사업소득 지급 내역. 원천세 신고 때 그대로 써요."],
+      ["손익현황", "월별 매출·비용·이익을 자동으로 보여 줘요."],
+      ["세무일정", "부가세·원천세·법인세 등 신고·납부 기한을 챙겨요."]
+    ];
+    app.innerHTML = '<h1 class="page-title">경리 관리 양식</h1>' +
+      '<p class="page-sub">작은 회사의 경리 업무를 엑셀 하나로 관리하는 양식이에요. <b>노란 칸만 입력하면 회색 칸은 자동으로 계산</b>돼요. 예시 파일(가상 데이터)로 먼저 구경하고, 빈 양식으로 시작하면 돼요.</p>' +
+      '<div class="card co-filter"><a class="btn" href="files/ledger-sample.xlsx" download="경리관리표_예시.xlsx">⬇ 예시 파일 받기 (가상 데이터)</a>' +
+      '<a class="btn ghost" href="files/ledger-blank.xlsx" download="경리관리표_빈양식.xlsx">⬇ 빈 양식 받기</a></div>' +
+      '<div class="card"><h2 style="margin-top:0">시트 안내</h2><table class="cl-table"><thead><tr><th>시트</th><th>무엇을 하나요</th></tr></thead><tbody>' +
+      SH.map(function (r) { return "<tr><td><b>" + r[0] + "</b></td><td>" + r[1] + "</td></tr>"; }).join("") + "</tbody></table></div>";
+  }
+
   /* ---------- 길 찾기(라우터) ---------- */
   function route() {
     var h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
@@ -2447,6 +2469,7 @@ function main() {
     else if (nav === "yearend") viewYearend();
     else if (nav === "taxcalc") viewTaxCalc();
     else if (nav === "payreport") viewPayReport();
+    else if (nav === "ledger") viewLedger();
     else if (nav === "ask") viewAsk();
     else { nav = "home"; viewHome(); }
     document.querySelectorAll(".sidenav a").forEach(function (a) { a.classList.toggle("active", a.dataset.nav === nav); });
