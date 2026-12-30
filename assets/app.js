@@ -1854,15 +1854,12 @@ function main() {
       { k: "payreport", i: "📈", t: "인건비 리포트", d: "거래처에 매달 보내는 인건비 보고서, PDF 2쪽", w: "급여 보고 PDF" } ] },
     { g: "법인세", items: [
       { k: "corp", i: "🧾", t: "법인세 검토 체크리스트", d: "회사·사업연도별 공통 규칙 점검, 분개장 넣어 바로 확인", w: "분개장 결산 검토", pc: 1 } ] },
-    { g: "거래처 · 홈택스", items: [
-      { k: "clients", i: "📊", t: "거래처 현황", d: "거래처 목록과 신고 진행 상황", w: "수임 신고 진행", pc: 1 },
-      { k: "collect", i: "📥", t: "자료 자동 수집", d: "홈택스에서 받은 부가세 자료를 거래처별로 모아 보기", w: "홈택스 부가세 매출 매입", pc: 1 } ] },
     { g: "계획", items: [
-      { k: "calculator", i: "🗓", t: "계산기 · 만들 기능", d: "앞으로 만들 기능 목록과 달별 계획표", w: "계획표 아이디어" } ] }
+      { k: "calculator", i: "🗓", t: "만들 기능 · 계획표", d: "앞으로 만들 기능 목록과 달별 계획표", w: "계획표 아이디어" } ] }
   ];
   function viewTools() {
     var web = !/^file:/.test(location.href);
-    app.innerHTML = '<h1 class="page-title">도구함</h1><p class="page-sub">필요한 도구를 찾아 누르면 바로 열려요.</p>' +
+    app.innerHTML = '<h1 class="page-title">도구함</h1><p class="page-sub">필요한 도구를 찾아 누르면 바로 열려요. 거래처 현황·자료 자동 수집은 왼쪽 \'거래처 자료\'에 있어요.</p>' +
       '<div class="tb-search"><input type="search" id="tbQ" placeholder="🔎 도구 찾기 (예: 연말정산, 급여, 홈택스)" aria-label="도구 찾기"></div>' +
       '<div id="tbList"></div>';
     function draw(q) {
@@ -1886,7 +1883,7 @@ function main() {
     draw("");
   }
   function viewCalculator() {
-    app.innerHTML = '<h1 class="page-title">계산기 · 만들 기능</h1><p class="page-sub">질문함에 남긴 아이디어를 모아 둔 목록이에요. 클로드에게 "급여 계산기 만들어 줘"처럼 말하면 하나씩 만들어 이 자리에 붙여요. 입력한 숫자는 저장하지 않고 화면에서만 계산하게 만들어요.</p>' +
+    app.innerHTML = '<h1 class="page-title">만들 기능 · 계획표</h1><p class="page-sub">질문함에 남긴 아이디어를 모아 둔 목록이에요. 클로드에게 "급여 계산기 만들어 줘"처럼 말하면 하나씩 만들어 이 자리에 붙여요. 입력한 숫자는 저장하지 않고 화면에서만 계산하게 만들어요.</p>' +
       planCard() +
       '<div class="card"><b>이미 만든 것</b> <span class="muted">도구함에서 바로 열 수 있어요</span><p style="margin:8px 0 0">' +
       [["taxcalc", "연말정산 계산기"], ["yearend", "연말정산 체크리스트"], ["payroll", "급여 및 4대보험 계산기"], ["payreport", "인건비 리포트"], ["corp", "법인세 검토 체크리스트"], ["collect", "자료 자동 수집"]].map(function (x) {
@@ -2560,11 +2557,13 @@ function main() {
     if (!o) return;
     var foot = document.getElementById("navOrderBtn");
     (o.secs || []).forEach(function (k) { var sec = navEl.querySelector('.nav-sec[data-sec="' + k + '"]'); if (sec) navEl.insertBefore(sec, foot); });
+    var work = navEl.querySelector('.nav-sec[data-sec="work"]');
+    navEl.querySelectorAll(".nav-sec").forEach(function (sec) { if ((o.secs || []).indexOf(sec.dataset.sec) === -1 && work) navEl.insertBefore(sec, work); });
     Object.keys(o.items || {}).forEach(function (k) {
       var box = navEl.querySelector('.nav-sec[data-sec="' + k + '"] .nav-items');
       if (!box) return;
       var rest = [].filter.call(box.querySelectorAll(":scope > a"), function (a) { return o.items[k].indexOf(a.dataset.key) === -1; });
-      o.items[k].forEach(function (key) { var a = navEl.querySelector('.nav-items > a[data-key="' + key + '"]'); if (a) box.appendChild(a); });
+      o.items[k].forEach(function (key) { var a = box.querySelector(':scope > a[data-key="' + key + '"]'); if (a) box.appendChild(a); });
       rest.forEach(function (a) { if (a.dataset.key === "tools") box.insertBefore(a, box.firstChild); else box.appendChild(a); });  /* 새로 생긴 메뉴는 끝에 (도구함만 맨 위) */
     });
   }
