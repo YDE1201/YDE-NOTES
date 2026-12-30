@@ -33,7 +33,8 @@ function main() {
     for (i = 0; i < LECTURES.length; i++) if (String(LECTURES[i].no) === String(id)) return LECTURES[i];
     return null;
   }
-  function lecLabel(l) { return l.no + "강. " + l.title; }
+  function isNote(l) { return l && l.site === "핵심 정리"; }  /* 강의가 아니라 직접 정리한 노트 (2026-12-30) */
+  function lecLabel(l) { return isNote(l) ? ("0" + l.no).slice(-2) + ". " + l.title : l.no + "강. " + l.title; }
   function lecHref(l, sub) { return "#/lecture/" + encodeURIComponent(l.id) + (sub ? "/" + sub : ""); }
   function courses() {
     var list = [];
@@ -198,7 +199,7 @@ function main() {
         var md = buf.join("\n").trim(); buf = [];
         if (!md) return;
         INDEX.push({ lec: d._lec, secId: "sec-" + sec, heading: d.title + (head ? " › " + head : ""), md: md, text: plain(d.title + "\n" + md).toLowerCase(),
-          href: dictHref(d, sec ? "sec-" + sec : ""), src: "세무 사전", short: "사전" });
+          href: dictHref(d, sec ? "sec-" + sec : ""), src: "블로그 노트", short: "블로그 노트" });
       }
       String(d.md || "").split(/\r?\n/).forEach(function (line) {
         var m = line.match(/^(#{2,3})\s+(.*)$/);
@@ -409,7 +410,7 @@ function main() {
       (d.rulings.length ? '<div class="pv-row"><div class="pv-h">국세청 해석</div><div class="pv-list">' + d.rulings.map(function (x) {
         return '<a href="' + esc(x.u) + '" target="_blank" rel="noopener">' + esc(x.t) + ' <span class="muted">↗</span></a>';
       }).join("") + "</div></div>" : "") +
-      (d.secs.length ? '<div class="pv-row"><div class="pv-h">볼 강의 목차 · 사전</div><div class="pv-list">' + d.secs.map(function (c) {
+      (d.secs.length ? '<div class="pv-row"><div class="pv-h">볼 강의 목차 · 블로그 노트</div><div class="pv-list">' + d.secs.map(function (c) {
         return '<a href="' + (c.href || lecHref(c.lec, c.secId)) + '"><span class="pv-src">' + esc(c.short || c.lec.no + "강") + "</span> " + esc(c.heading) + "</a>";
       }).join("") + "</div></div>" : "") +
       '<div class="pv-row"><div class="pv-h">원문 사이트에서 찾기</div>' + outLinks(q) + "</div>";
@@ -453,8 +454,8 @@ function main() {
       (recent.length ? '<h2 class="section-h">최근 추가된 요약</h2><div class="lec-list">' + recent.map(lecItem).join("") + "</div>" : "") +
       '<h2 class="section-h">📚 세무 공부</h2><div class="grid">' +
         tile("#/lectures", "📘", "강의 요약", "세목 › 강의 사이트 › 강의별로 요약과 거래처 Q&A를 모아 봐요.") +
-        tile("#/search", "🔎", "검색", "강의 요약·사전·세법 조문에서 찾고, 해석·판례로 이어 줘요.") +
-        tile("#/dict", "📖", "나의 세무 사전", "블로그 주제마다 조문과 실무 포인트를 덧붙였어요.") +
+        tile("#/search", "🔎", "검색", "강의 요약·블로그 노트·세법 조문에서 찾고, 해석·판례로 이어 줘요.") +
+        tile("#/dict", "📖", "블로그 노트", "블로그 주제마다 조문과 실무 포인트를 덧붙였어요.") +
       '</div><h2 class="section-h">🗂 업무 도구</h2><div class="grid">' +
         tile("#/clients", "📊", "거래처 현황", "신고 업무 현황과 거래처 정보를 PC에서 관리해요.") +
         tile("#/collect", "📥", "자료 자동 수집", "거래처 폴더에 모인 홈택스 자료를 거래처·기간별로 보고 바로 열어요.") +
@@ -478,12 +479,12 @@ function main() {
       (l.stub ? ' <span class="pill soon">요약 준비 중</span>' : "") +
       (l.qa ? ' <span class="pill soon">Q&amp;A ' + qaList(l).length + '</span>' : "") +
       (l.my ? ' <span class="pill mine">내 질문 ' + notesList(l, "my").length + '</span>' : "") + "</h3><p>" +
-      esc([l.date ? "요약 " + l.date : "", l.length, kw].filter(Boolean).join("  |  ")) + "</p></div></a>";
+      esc([l.date ? (isNote(l) ? "정리 " : "요약 ") + l.date : "", l.length, kw].filter(Boolean).join("  |  ")) + "</p></div></a>";
   }
 
-  /* 강의 요약 · 검색 · 나의 세무 사전을 '세무 공부' 하나로 묶어 위에 같은 탭을 둬요 */
+  /* 강의 요약 · 검색 · 블로그 노트(예전 이름: 나의 세무 사전)을 '세무 공부' 하나로 묶어 위에 같은 탭을 둬요 */
   function studyTabs(cur) {
-    return '<div class="study-tabs" role="tablist" aria-label="세무 공부">' + [["lectures", "#/lectures", "📘 강의 요약"], ["search", "#/search", "🔎 검색"], ["dict", "#/dict", "📖 나의 세무 사전"]].map(function (t) {
+    return '<div class="study-tabs" role="tablist" aria-label="세무 공부">' + [["lectures", "#/lectures", "📘 강의 요약"], ["search", "#/search", "🔎 검색"], ["dict", "#/dict", "📖 블로그 노트"]].map(function (t) {
       return '<a role="tab" class="chip' + (t[0] === cur ? " on" : "") + '" aria-selected="' + (t[0] === cur) + '" href="' + t[1] + '">' + t[2] + "</a>";
     }).join("") + '<a class="chip" href="https://claude.ai/artifact/BozdmExwUqPrC526bARYzG" target="_blank" rel="noopener">✍ 내 질문함 ↗</a></div>';
   }
@@ -532,7 +533,7 @@ function main() {
           }).join("");
         }
         html += '<section class="site-group"><h3 class="site-h">' + esc(c.site) +
-          ' <span class="muted">' + (c.total ? c.items.length + " / " + c.total + "강" : c.items.length + "강") + "</span></h3>" + jump + body + "</section>";
+          ' <span class="muted">' + (c.total ? c.items.length + " / " + c.total + "강" : c.items.length + (c.site === "핵심 정리" ? "개" : "강")) + "</span></h3>" + jump + body + "</section>";
       });
       tree.innerHTML = html || '<p class="muted">맞는 강의가 없어요.</p>';
       tree.querySelectorAll(".lec-group").forEach(function (d) { d.addEventListener("toggle", function () { lecOpen[d.dataset.gid] = d.open; }); });
@@ -552,12 +553,12 @@ function main() {
     var n = l.qa ? qaList(l).length : 0, nm = l.my ? notesList(l, "my").length : 0;
     return '<div class="lec-head"><div class="crumbs"><a href="#/lectures">' + esc(l.category) + '</a> › ' + esc(l.site) +
       ' › ' + esc(lecLabel(l)) + (l.lecture_date ? ' (' + esc(l.lecture_date) + ')' : "") +
-      (l.date ? ' <span class="muted">· 요약 ' + esc(l.date) + '</span>' : "") + '</div>' +
-      '<div class="tabs" role="tablist">' +
-      '<a role="tab" class="tab' + (tab === "sum" ? " on" : "") + '" href="' + lecHref(l) + '">강의 요약</a>' +
-      '<a role="tab" class="tab' + (tab === "qa" ? " on" : "") + '" href="' + lecHref(l, "qa") + '">거래처 예상 질문' + (n ? " " + n : "") + '</a>' +
-      '<a role="tab" class="tab' + (tab === "my" ? " on" : "") + '" href="' + lecHref(l, "my") + '">내 질문' + (nm ? " " + nm : "") + '</a>' +
-      "</div>" + askButton("lecture", l.id, lecLabel(l)) + "</div>";
+      (l.date ? ' <span class="muted">· ' + (isNote(l) ? "정리 " : "요약 ") + esc(l.date) + '</span>' : "") + '</div>' +
+      (isNote(l) && !n && !nm ? "" : '<div class="tabs" role="tablist">' +
+      '<a role="tab" class="tab' + (tab === "sum" ? " on" : "") + '" href="' + lecHref(l) + '">' + (isNote(l) ? "핵심 정리" : "강의 요약") + '</a>' +
+      (isNote(l) && !n ? "" : '<a role="tab" class="tab' + (tab === "qa" ? " on" : "") + '" href="' + lecHref(l, "qa") + '">거래처 예상 질문' + (n ? " " + n : "") + '</a>') +
+      (isNote(l) && !nm ? "" : '<a role="tab" class="tab' + (tab === "my" ? " on" : "") + '" href="' + lecHref(l, "my") + '">내 질문' + (nm ? " " + nm : "") + '</a>') +
+      "</div>") + askButton("lecture", l.id, lecLabel(l)) + "</div>";
   }
   function lecNav(l) {
     var i = LECTURES.indexOf(l), prev = LECTURES[i - 1], next = LECTURES[i + 1];
@@ -860,7 +861,7 @@ function main() {
     var topMd = top.md.length > 1500 ? top.md.slice(0, top.md.lastIndexOf("\n", 1500)) + "\n\n…" : top.md;
     var ans = document.createElement("div");
     ans.className = "card answer";
-    ans.innerHTML = '<div class="label">강의 요약·질문·사전에서 가장 가까운 내용</div><h3>' + esc(top.src || lecLabel(top.lec)) + " › " + esc(top.heading) +
+    ans.innerHTML = '<div class="label">강의 요약·질문·블로그 노트에서 가장 가까운 내용</div><h3>' + esc(top.src || lecLabel(top.lec)) + " › " + esc(top.heading) +
       '</h3><div class="doc" id="ansBody"></div><p style="margin:12px 0 0"><a class="btn" href="' + (top.href || lecHref(top.lec, top.secId)) +
       '">본문에서 보기</a></p><p class="muted" style="font-size:13px;margin:10px 0 0">강의 요약·질문에 적힌 내용을 그대로 찾아 보여 드려요. 실제 적용 전에는 조문을 한 번 더 확인하세요.</p>';
     var rendered = renderMarkdown(topMd);
@@ -883,14 +884,14 @@ function main() {
     }
   }
 
-  /* ---------- 나의 세무 사전 (블로그 주제마다 조문·실무를 덧붙인 내 사전) ---------- */
+  /* ---------- 블로그 노트 (예전 이름 나의 세무 사전 · 블로그 주제마다 조문·실무를 덧붙인 내 사전) ---------- */
   function viewDict() {
     var cats = [];
     DICT.forEach(function (d) { if (cats.indexOf(d.category) === -1) cats.push(d.category); });
-    app.innerHTML = studyTabs("dict") + '<h1 class="page-title">나의 세무 사전</h1>' +
+    app.innerHTML = studyTabs("dict") + '<h1 class="page-title">블로그 노트</h1>' +
       '<p class="page-sub">블로그에 쉽게 풀어 쓴 주제마다 조문·해석·실무 포인트를 덧붙였어요. 조문을 누르면 현행 조문이 떠요.</p>' +
-      (DICT.length ? '<div class="searchbox"><input id="dictFilter" placeholder="주제나 단어로 거르기" aria-label="사전 거르기"></div><p class="muted dict-tip">카테고리를 누르면 펼쳐지고 접혀요. 찾기 칸에 적으면 맞는 항목이 모두 펼쳐져요.</p><div id="dictList"></div>' :
-        '<div class="card placeholder"><b>아직 사전 항목이 없어요.</b><p class="muted" style="margin:6px 0 0">블로그 주제를 알려 주면 클로드가 항목을 만들어 \'나의 업무 노트\\사전\' 폴더에 넣어 둬요.</p></div>');
+      (DICT.length ? '<div class="searchbox"><input id="dictFilter" placeholder="주제나 단어로 거르기" aria-label="블로그 노트 거르기"></div><p class="muted dict-tip">카테고리를 누르면 펼쳐지고 접혀요. 찾기 칸에 적으면 맞는 항목이 모두 펼쳐져요.</p><div id="dictList"></div>' :
+        '<div class="card placeholder"><b>아직 블로그 노트가 없어요.</b><p class="muted" style="margin:6px 0 0">블로그 주제를 알려 주면 클로드가 항목을 만들어 \'나의 업무 노트\\사전\' 폴더에 넣어 둬요.</p></div>');
     if (!DICT.length) return;
     function draw(f) {
       f = String(f || "").toLowerCase();
@@ -919,8 +920,8 @@ function main() {
   }
   function viewDictEntry(id, sec) {
     var d = DICT.filter(function (x) { return x.id === id; })[0];
-    if (!d) { app.innerHTML = '<p>사전 항목을 찾지 못했어요. <a href="#/dict">사전으로</a></p>'; return; }
-    app.innerHTML = '<div class="lec-head"><div class="crumbs"><a href="#/dict">나의 세무 사전</a> › ' + esc(d.category) + '</div></div>' +
+    if (!d) { app.innerHTML = '<p>블로그 노트를 찾지 못했어요. <a href="#/dict">블로그 노트로</a></p>'; return; }
+    app.innerHTML = '<div class="lec-head"><div class="crumbs"><a href="#/dict">블로그 노트</a> › ' + esc(d.category) + '</div></div>' +
       '<h1 class="page-title">' + esc(d.title) + '</h1>' + askButton("dict", d.id, d.title) +
       (d.blog ? '<p style="margin:0 0 14px"><a class="btn ghost" href="' + esc(d.blog) + '" target="_blank" rel="noopener">블로그 글 보기 ↗</a>' +
         (d.blog_date ? ' <span class="muted">' + esc(d.blog_date) + ' 발행</span>' : "") + "</p>" : "") +
@@ -929,7 +930,7 @@ function main() {
     document.getElementById("dictBody").appendChild(body);
     bindLaws(body, d._lec);
     body.querySelectorAll('a[href^="http"]').forEach(function (a) { a.target = "_blank"; a.rel = "noopener"; });
-    document.title = d.title + " · 나의 세무 사전";
+    document.title = d.title + " · 블로그 노트";
     var t = sec && document.getElementById(sec);
     if (t) { t.scrollIntoView(); t.classList.add("flash"); } else window.scrollTo(0, 0);
   }
@@ -1889,32 +1890,76 @@ function main() {
       ["8", [["GSEEK 14~19차시", "https://www.gseek.kr/course/online/certification/private/computerized-tax-accounting/computerized-tax-level1-accounting"], ["한국세무사회 자격시험", "https://license.kacpta.or.kr"]]]
     ]
   };
-  var CTS_KEY = "cts1-check";
+  /* 일정은 1~4월 달력으로 봄 (2026-12-30). 띠를 누르면 아래에 그 단계의 할 일·기준·강의·체크. 체크 키(s1l, s1p …)는 예전 표와 같음 */
+  var CTS_KEY = "cts1-check", ctsMonth = null, ctsSel = null;
+  var CTS_SN = ["원가", "원가②", "이론", "전표", "부가세", "원천", "법인", "기출"];
+  var CTS_LINKGRP = ["1~2", "1~2", "3", "4~6", "4~6", "4~6", "7", "8"];
+  var CTS_EV = [["2027-03-04", "2027-03-10", "접수"], ["2027-04-03", "2027-04-03", "🎯 시험"], ["2027-04-22", "2027-04-22", "발표"]];
+  function ctsYmd(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   function viewCts1() {
     var ck; try { ck = JSON.parse(store(CTS_KEY) || "{}") || {}; } catch (e) { ck = {}; }
-    var d0 = new Date(), today = d0.getFullYear() + "-" + ("0" + (d0.getMonth() + 1)).slice(-2) + "-" + ("0" + d0.getDate()).slice(-2);
+    var today = ctsYmd(new Date());
     var dd = Math.round((new Date(CTS.exam + "T00:00:00") - new Date(today + "T00:00:00")) / 864e5);
     var md = function (s) { return +s.slice(5, 7) + "/" + +s.slice(8, 10); };
     var rg = function (r) { return md(r[0]) + "~" + md(r[1]); };
-    var k = 0, done = 0, total = 0;
-    var rows = CTS.steps.map(function (s) {
-      var now = today >= s.a && today <= s.b;
-      if (s.rest) return '<tr class="ct-rest' + (now ? " ct-now" : "") + '"><td></td><td colspan="5">' + esc(s.rest) + " · " + md(s.a) + "~" + md(s.b) + "</td></tr>";
-      k++; var id = "s" + k, c1 = !s.l || !!ck[id + "l"], c2 = !!ck[id + "p"];
-      total += (s.l ? 1 : 0) + 1; done += (s.l && ck[id + "l"] ? 1 : 0) + (c2 ? 1 : 0);
+    /* 단계 목록: k=1..8 (쉬는 구간 제외) */
+    var steps = [], k = 0, done = 0, total = 0;
+    CTS.steps.forEach(function (s) {
+      if (s.rest) { steps.push({ rest: 1, s: s, sn: s.rest.indexOf("준비") === 0 ? "준비" : "설 연휴" }); return; }
+      k++; var it = { k: k, s: s, sn: CTS_SN[k - 1] }; steps.push(it);
+      total += (s.l ? 1 : 0) + 1; done += (s.l && ck["s" + k + "l"] ? 1 : 0) + (ck["s" + k + "p"] ? 1 : 0);
+    });
+    /* 날짜별 띠 */
+    var bars = [];
+    steps.forEach(function (it) {
+      var s = it.s;
+      if (it.rest) { bars.push({ a: s.a, b: s.b, t: it.sn, c: 0, k: 0 }); return; }
+      if (s.l) bars.push({ a: s.l[0], b: s.l[1], t: it.sn + " 수강", c: it.k, k: it.k });
+      if (s.l2) bars.push({ a: s.l2[0], b: s.l2[1], t: it.sn + " 수강", c: it.k, k: it.k });
+      bars.push({ a: s.p[0], b: s.p[1], t: it.sn + " 실습", c: it.k, k: it.k, p: 1 });
+    });
+    var months = ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04"];
+    if (!ctsMonth) ctsMonth = months.indexOf(today.slice(0, 7)) !== -1 ? today.slice(0, 7) : (today < "2026-12" ? months[0] : months[months.length - 1]);
+    if (ctsSel == null) { var cur = steps.filter(function (it) { return today >= it.s.a && today <= it.s.b; })[0]; ctsSel = cur && !cur.rest ? cur.k : (cur ? 0 : 1); }
+    var mi = months.indexOf(ctsMonth), y = +ctsMonth.slice(0, 4), m = +ctsMonth.slice(5, 7) - 1;
+    var first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate(), cells = "";
+    for (var i = 0; i < first.getDay(); i++) cells += '<div class="cc cc-x"></div>';
+    for (var d = 1; d <= days; d++) {
+      var ds = ctsYmd(new Date(y, m, d)), dow = new Date(y, m, d).getDay();
+      var bs = bars.filter(function (b) { return ds >= b.a && ds <= b.b; });
+      var ev = CTS_EV.filter(function (e) { return ds >= e[0] && ds <= e[1]; });
+      cells += '<div class="cc' + (ds === today ? " cc-today" : "") + (dow === 0 ? " cc-sun" : dow === 6 ? " cc-sat" : "") + (bs.some(function (b) { return b.k && b.k === ctsSel; }) ? " cc-on" : "") + '"' + (bs.length ? ' data-k="' + bs[0].k + '"' : "") + '>' +
+        '<span class="cd">' + d + (ds === today ? '<em>오늘</em>' : "") + "</span>" +
+        ev.map(function (e) { return '<span class="cev">' + e[2] + "</span>"; }).join("") +
+        bs.map(function (b) { return '<button type="button" class="cb c' + b.c + (b.p ? " cb-p" : "") + (b.k && b.k === ctsSel ? " sel" : "") + '" data-k="' + b.k + '" title="' + esc(b.t) + '"><span class="cb-t">' + esc(b.t) + "</span></button>"; }).join("") + "</div>";
+    }
+    /* 고른 단계 자세히 */
+    var it = steps.filter(function (x) { return !x.rest && x.k === ctsSel; })[0], det;
+    if (!it) {
+      var r = steps.filter(function (x) { return x.rest && today >= x.s.a && today <= x.s.b; })[0] || steps[0];
+      det = '<div class="cdet"><b>' + esc(r.s.rest) + "</b> <span class=\"muted\">" + md(r.s.a) + "~" + md(r.s.b) + '</span><p class="muted" style="margin:6px 0 0">달력의 띠를 누르면 그 단계의 할 일과 체크가 여기에 보여요.</p></div>';
+    } else {
+      var s = it.s, id = "s" + it.k, lk = CTS.links.filter(function (x) { return x[0] === CTS_LINKGRP[it.k - 1]; })[0];
       var box = function (key, lab) { return '<label class="ct-ck"><input type="checkbox" data-ck="' + key + '"' + (ck[key] ? " checked" : "") + "> " + lab + "</label>"; };
-      return '<tr class="' + (now ? "ct-now" : "") + (c1 && c2 ? " ct-done" : "") + '"><td class="ct-n">' + k + "</td><td><b>" + esc(s.n) + "</b><div class=\"muted\">" + md(s.a) + "~" + md(s.b) + (now ? ' <span class="pill soon">지금</span>' : "") + "</div></td>" +
-        "<td>" + (s.l ? "<span class=\"ct-d\">" + rg(s.l) + "</span> " + esc(s.l[2]) + (s.l2 ? "<br><span class=\"ct-d\">" + rg(s.l2) + "</span> " + esc(s.l2[2]) : "") : '<span class="muted">—</span>') + "</td>" +
-        "<td><span class=\"ct-d\">" + rg(s.p) + "</span> " + esc(s.p[2]) + "</td><td>" + esc(s.ok) + "</td>" +
-        "<td>" + (s.l ? box(id + "l", "수강 완료") : "") + box(id + "p", "실습 완료") + "</td></tr>";
-    }).join("");
+      det = '<div class="cdet c' + it.k + 'b"><div class="cdet-h"><b>' + it.k + ". " + esc(s.n) + '</b> <span class="muted">' + md(s.a) + "~" + md(s.b) + "</span>" +
+        '<span class="cdet-ck">' + (s.l ? box(id + "l", "수강 완료") : "") + box(id + "p", "실습 완료") + "</span></div>" +
+        '<table class="ct-t"><tbody>' +
+        (s.l ? "<tr><th>수강</th><td><span class=\"ct-d\">" + rg(s.l) + "</span> " + esc(s.l[2]) + (s.l2 ? "<br><span class=\"ct-d\">" + rg(s.l2) + "</span> " + esc(s.l2[2]) : "") + "</td></tr>" : "") +
+        "<tr><th>실습</th><td><span class=\"ct-d\">" + rg(s.p) + "</span> " + esc(s.p[2]) + "</td></tr>" +
+        "<tr><th>끝났다는 기준</th><td>" + esc(s.ok) + "</td></tr>" +
+        (lk ? "<tr><th>강의</th><td>" + lk[1].map(function (x) { return '<a href="' + x[1] + '"' + (/^http/.test(x[1]) ? ' target="_blank" rel="noopener"' : "") + ">" + esc(x[0]) + (/^http/.test(x[1]) ? " ↗" : "") + "</a>"; }).join(" · ") + "</td></tr>" : "") +
+        "</tbody></table></div>";
+    }
     app.innerHTML = '<div class="ct">' +
       '<h1 class="page-title">전산세무 1급 계획</h1>' +
       '<div class="ct-top"><div class="ct-dday"><span>4/3(토) 시험까지</span><b>' + (dd > 0 ? "D-" + dd : dd === 0 ? "D-DAY" : "시험 끝") + '</b></div>' +
       '<div class="ct-dates">' + CTS.dates.map(function (x) { return "<span><em>" + x[0] + "</em> " + x[1] + "</span>"; }).join("") + "</div>" +
       '<div class="ct-prog">진행 <b>' + done + "/" + total + '</b><span class="ct-bar"><i style="width:' + Math.round(done / total * 100) + '%"></i></span></div></div>' +
-      '<h2 class="ct-h">단계별 일정</h2><p class="muted ct-s">하루 1시간·주 5시간 기준. 밀리면 설 이후·기출 기간에서 채워요. 체크는 이 기기에만 저장돼요(옮길 땐 아래 백업).</p>' +
-      '<div class="tw ct-tw"><table class="ct-t"><thead><tr><th></th><th>단계</th><th>수강 기간</th><th>실습 기간</th><th>끝났다는 기준</th><th>체크</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
+      '<div class="cal-head"><button type="button" class="btn ghost sm" id="calPrev"' + (mi <= 0 ? " disabled" : "") + '>‹ 이전 달</button><b>' + y + "년 " + (m + 1) + '월</b><button type="button" class="btn ghost sm" id="calNext"' + (mi >= months.length - 1 ? " disabled" : "") + '>다음 달 ›</button>' +
+      (ctsMonth !== today.slice(0, 7) && months.indexOf(today.slice(0, 7)) !== -1 ? '<button type="button" class="btn ghost sm" id="calToday">이번 달</button>' : "") + "</div>" +
+      '<div class="cal"><div class="cw">일</div><div class="cw">월</div><div class="cw">화</div><div class="cw">수</div><div class="cw">목</div><div class="cw">금</div><div class="cw">토</div>' + cells + "</div>" +
+      '<p class="muted ct-s">진한 띠는 수강, 줄무늬 띠는 실습이에요. 띠를 누르면 아래에 그 단계가 보여요. 하루 1시간·주 5시간 기준, 밀리면 설 이후·기출 기간에서 채워요.</p>' +
+      det +
       '<div class="ct-two"><div><h2 class="ct-h">배점 · 공부 비중</h2><table class="ct-t"><thead><tr><th>구분</th><th>과목</th><th>배점</th><th>공부 비중</th></tr></thead><tbody>' +
       CTS.score.map(function (r) { return "<tr><td>" + r[0] + "</td><td>" + r[1] + "</td><td>" + r[2] + "</td><td>" + r[3] + "</td></tr>"; }).join("") +
       '</tbody></table><p class="muted ct-s">이론 30 + 실무 70 = 100점, <b>70점 이상 합격</b>. 출처: <a href="' + CTS.src + '" target="_blank" rel="noopener">한국세무사회 시험 개요</a></p></div>' +
@@ -1922,6 +1967,16 @@ function main() {
       CTS.links.map(function (r) { return "<tr><td>" + r[0] + "</td><td>" + r[1].map(function (x) { return '<a href="' + x[1] + '"' + (/^http/.test(x[1]) ? ' target="_blank" rel="noopener"' : "") + ">" + esc(x[0]) + (/^http/.test(x[1]) ? " ↗" : "") + "</a>"; }).join("<br>") + "</td></tr>"; }).join("") +
       "</tbody></table></div></div>" +
       '<div class="ask-row ct-bk"><button type="button" class="btn ghost sm" id="ctExport">체크 백업 내려받기</button><label class="btn ghost sm" for="ctImport">백업 불러오기</label><input type="file" id="ctImport" accept=".json" hidden><span class="muted" id="ctMsg" role="status"></span></div></div>';
+    var go = function (n) { ctsMonth = months[mi + n]; viewCts1(); };
+    document.getElementById("calPrev").onclick = function () { go(-1); };
+    document.getElementById("calNext").onclick = function () { go(1); };
+    if (document.getElementById("calToday")) document.getElementById("calToday").onclick = function () { ctsMonth = today.slice(0, 7); viewCts1(); };
+    app.querySelectorAll(".cal [data-k]").forEach(function (el) {
+      el.onclick = function (e) {
+        e.stopPropagation(); if (!+el.dataset.k) return; ctsSel = +el.dataset.k; viewCts1();
+        var c = app.querySelector(".cdet"); if (c && window.innerWidth <= 760) c.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      };
+    });
     app.querySelectorAll("[data-ck]").forEach(function (el) {
       el.onchange = function () { if (el.checked) ck[el.dataset.ck] = today; else delete ck[el.dataset.ck]; store(CTS_KEY, JSON.stringify(ck)); viewCts1(); };
     });
