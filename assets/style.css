@@ -623,7 +623,7 @@ body.nav-edit .nav-reset { display: block; }
 }
 
 /* 나의 세무 사전: 카테고리 접기 (2026-12-30) */
-.dict-tip { font-size: 13px; margin: -4px 0 10px; }
+.dict-tip { font-size: 13px; margin: 10px 2px 14px; }
 .dict-cat { margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .dict-cat > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 14px 16px; font-weight: 800; font-size: 16px; }
 .dict-cat > summary::-webkit-details-marker { display: none; }
