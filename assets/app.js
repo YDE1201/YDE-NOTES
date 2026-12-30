@@ -1755,14 +1755,16 @@ function main() {
     { t: "매매기준율 환율 가져오기", s: "2027-04", e: "2027-04", st: "예정", m: "" }
   ];
   /* 나중에 더한 계획: 이 기기에 저장된 계획표가 있으면 지우지 않고 이 항목만 한 번 끼워 넣음 (2026-12-30) */
-  var PLAN_ADDED = [{ id: "plan-add-2026-12-30", item: { t: "감면·공제 업종 검색", s: "2027-02", e: "2027-03", st: "예정", m: "조특법 제6조·제7조 업종, 표준산업분류 근거" } }];
+  var PLAN_ADDED = [{ id: "plan-add-cts1", has: "전산세무", item: { t: "전산세무 1급 시험 준비 (4/3 시험)", s: "2026-12", e: "2027-04", st: "진행", m: "세무 공부 > 전산세무 1급 계획에서 단계별로 체크" } },
+                    { id: "plan-add-2026-12-30", item: { t: "감면·공제 업종 검색", s: "2027-02", e: "2027-03", st: "예정", m: "조특법 제6조·제7조 업종, 표준산업분류 근거" } }];
+  PLAN_DEFAULT.unshift({ t: "전산세무 1급 시험 준비 (4/3 시험)", s: "2026-12", e: "2027-04", st: "진행", m: "세무 공부 > 전산세무 1급 계획에서 단계별로 체크" });
   function planLoad() {
     var x; try { x = JSON.parse(store(PLAN_KEY) || "null"); } catch (e) { x = null; }
     if (!Array.isArray(x)) return PLAN_DEFAULT.slice();
     var changed = false;
     PLAN_ADDED.forEach(function (a) {
       if (store(a.id)) return;
-      if (!x.some(function (y) { return y.t === a.item.t; })) {
+      if (!x.some(function (y) { return y.t === a.item.t || (a.has && String(y.t).indexOf(a.has) !== -1); })) {
         var at = x.length; for (var i = 0; i < x.length; i++) if ((x[i].e || "9999") > a.item.e) { at = i; break; }
         x.splice(at, 0, JSON.parse(JSON.stringify(a.item))); changed = true;
       }
@@ -1844,6 +1846,79 @@ function main() {
       });
     });
   }
+  /* 전산세무 1급 계획 (2026-12-30): 공개 정보만. 체크는 이 기기 브라우저(localStorage "cts1-check")에 저장, 백업 파일로 옮김 */
+  var CTS = {
+    exam: "2027-04-03",
+    dates: [["원서접수", "3/4(목) ~ 3/10(수)"], ["시험", "4/3(토)"], ["합격 발표", "4/22(목)"], ["예비: 132회", "6/5(토)"]],
+    src: "https://license.kacpta.or.kr/web/info/info_outline.aspx",
+    score: [["이론", "재무회계", 10, "10%"], ["이론", "원가회계", 10, "25%"], ["이론", "세무회계", 10, "5%"],
+            ["실무", "전표입력·결산", 15, "10%"], ["실무", "부가가치세", 15, "10%"], ["실무", "원천제세", 10, "5%"], ["실무", "법인세무조정", 30, "20%"], ["", "기출 실전", "", "15%"]],
+    steps: [
+      { n: "원가 기초", a: "2026-12-30", b: "2027-01-10", l: ["2026-12-30", "2027-01-05", "원가 흐름, 제조원가명세서, 부문별·개별원가"], p: ["2027-01-06", "2027-01-10", "기출 원가"], ok: "제조원가명세서를 혼자 채운다" },
+      { n: "원가 마무리", a: "2027-01-11", b: "2027-01-24", l: ["2027-01-11", "2027-01-18", "종합·결합·표준원가"], p: ["2027-01-19", "2027-01-24", "기출 원가"], ok: "원가 5문제 중 4개 정답" },
+      { n: "재무회계·세무 이론", a: "2027-01-25", b: "2027-02-05", l: ["2027-01-25", "2027-01-31", "사채, 유가증권, 자본, 회계변경"], p: ["2027-02-01", "2027-02-05", "기출 이론 2회분"], ok: "이론 30점 중 21점" },
+      { rest: "설 연휴 쉬기", a: "2027-02-06", b: "2027-02-09" },
+      { n: "KcLep 전표·결산", a: "2027-02-10", b: "2027-02-16", l: ["2027-02-10", "2027-02-11", "설치·화면 익히기"], p: ["2027-02-12", "2027-02-16", "기출 전표·결산"], ok: "15점 중 10점" },
+      { n: "부가가치세", a: "2027-02-17", b: "2027-02-23", l: ["2027-02-17", "2027-02-18", "신고서·부속서류"], p: ["2027-02-19", "2027-02-23", "기출 3회분"], ok: "15점 중 10점" },
+      { n: "원천제세", a: "2027-02-24", b: "2027-03-02", l: ["2027-02-24", "2027-02-25", "사원등록·연말정산·원천신고"], p: ["2027-02-26", "2027-03-02", "기출 3회분"], ok: "10점 중 7점" },
+      { n: "법인세무조정", a: "2027-03-03", b: "2027-03-14", l: ["2027-03-03", "2027-03-06", "서식 입력, 주식등변동상황명세서 등"], p: ["2027-03-07", "2027-03-14", "기출 4회분"], ok: "30점 중 22점" },
+      { n: "기출 실전", a: "2027-03-15", b: "2027-04-02", l: null, p: ["2027-03-15", "2027-04-02", "시간 재고 6회분, 틀린 문제 다시"], ok: "최근 3회 모두 70점 이상" }
+    ],
+    links: [
+      ["1~2", [["GSEEK 독공 전산세무1급 8~13차시", "https://www.gseek.kr/course/online/certification/private/computerized-tax-accounting/computerized-tax-level1-accounting"], ["보충: 유튜브 원가회계 정리(1)", "https://www.youtube.com/watch?v=5bArhXU9ZBA"]]],
+      ["3", [["GSEEK 재무회계 앞부분", "https://www.gseek.kr/course/online/certification/private/computerized-tax-accounting/computerized-tax-level1-accounting"], ["곳간 법인세 요약", "#/lectures"]]],
+      ["4~6", [["유튜브 121회 실무 풀이", "https://www.youtube.com/watch?v=r2d2VCeOAGo"], ["유튜브 125회 이론·실무 풀이", "https://www.youtube.com/watch?v=q5EHK0lJr7k"]]],
+      ["7", [["셀파전산회계 법인조정 24편", "https://www.youtube.com/playlist?list=PLI496A1RK6IzUXLVQhZIldiYX8QzDcbhS"], ["곳간 법인세 45강 요약", "#/lectures"]]],
+      ["8", [["GSEEK 14~19차시", "https://www.gseek.kr/course/online/certification/private/computerized-tax-accounting/computerized-tax-level1-accounting"], ["한국세무사회 자격시험", "https://license.kacpta.or.kr"]]]
+    ]
+  };
+  var CTS_KEY = "cts1-check";
+  function viewCts1() {
+    var ck; try { ck = JSON.parse(store(CTS_KEY) || "{}") || {}; } catch (e) { ck = {}; }
+    var d0 = new Date(), today = d0.getFullYear() + "-" + ("0" + (d0.getMonth() + 1)).slice(-2) + "-" + ("0" + d0.getDate()).slice(-2);
+    var dd = Math.round((new Date(CTS.exam + "T00:00:00") - new Date(today + "T00:00:00")) / 864e5);
+    var md = function (s) { return +s.slice(5, 7) + "/" + +s.slice(8, 10); };
+    var rg = function (r) { return md(r[0]) + "~" + md(r[1]); };
+    var k = 0, done = 0, total = 0;
+    var rows = CTS.steps.map(function (s) {
+      var now = today >= s.a && today <= s.b;
+      if (s.rest) return '<tr class="ct-rest' + (now ? " ct-now" : "") + '"><td></td><td colspan="5">' + esc(s.rest) + " · " + md(s.a) + "~" + md(s.b) + "</td></tr>";
+      k++; var id = "s" + k, c1 = !s.l || !!ck[id + "l"], c2 = !!ck[id + "p"];
+      total += (s.l ? 1 : 0) + 1; done += (s.l && ck[id + "l"] ? 1 : 0) + (c2 ? 1 : 0);
+      var box = function (key, lab) { return '<label class="ct-ck"><input type="checkbox" data-ck="' + key + '"' + (ck[key] ? " checked" : "") + "> " + lab + "</label>"; };
+      return '<tr class="' + (now ? "ct-now" : "") + (c1 && c2 ? " ct-done" : "") + '"><td class="ct-n">' + k + "</td><td><b>" + esc(s.n) + "</b><div class=\"muted\">" + md(s.a) + "~" + md(s.b) + (now ? ' <span class="pill soon">지금</span>' : "") + "</div></td>" +
+        "<td>" + (s.l ? "<span class=\"ct-d\">" + rg(s.l) + "</span> " + esc(s.l[2]) : '<span class="muted">—</span>') + "</td>" +
+        "<td><span class=\"ct-d\">" + rg(s.p) + "</span> " + esc(s.p[2]) + "</td><td>" + esc(s.ok) + "</td>" +
+        "<td>" + (s.l ? box(id + "l", "수강 완료") : "") + box(id + "p", "실습 완료") + "</td></tr>";
+    }).join("");
+    app.innerHTML = '<div class="ct">' +
+      '<h1 class="page-title">전산세무 1급 계획</h1>' +
+      '<div class="ct-top"><div class="ct-dday"><span>4/3(토) 시험까지</span><b>' + (dd > 0 ? "D-" + dd : dd === 0 ? "D-DAY" : "시험 끝") + '</b></div>' +
+      '<div class="ct-dates">' + CTS.dates.map(function (x) { return "<span><em>" + x[0] + "</em> " + x[1] + "</span>"; }).join("") + "</div>" +
+      '<div class="ct-prog">진행 <b>' + done + "/" + total + '</b><span class="ct-bar"><i style="width:' + Math.round(done / total * 100) + '%"></i></span></div></div>' +
+      '<h2 class="ct-h">단계별 일정</h2><p class="muted ct-s">하루 1시간·주 5시간 기준. 밀리면 설 이후·기출 기간에서 채워요. 체크는 이 기기에만 저장돼요(옮길 땐 아래 백업).</p>' +
+      '<div class="tw ct-tw"><table class="ct-t"><thead><tr><th></th><th>단계</th><th>수강 기간</th><th>실습 기간</th><th>끝났다는 기준</th><th>체크</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
+      '<div class="ct-two"><div><h2 class="ct-h">배점 · 공부 비중</h2><table class="ct-t"><thead><tr><th>구분</th><th>과목</th><th>배점</th><th>공부 비중</th></tr></thead><tbody>' +
+      CTS.score.map(function (r) { return "<tr><td>" + r[0] + "</td><td>" + r[1] + "</td><td>" + r[2] + "</td><td>" + r[3] + "</td></tr>"; }).join("") +
+      '</tbody></table><p class="muted ct-s">이론 30 + 실무 70 = 100점, <b>70점 이상 합격</b>. 출처: <a href="' + CTS.src + '" target="_blank" rel="noopener">한국세무사회 시험 개요</a></p></div>' +
+      '<div><h2 class="ct-h">단계별 강의</h2><table class="ct-t"><thead><tr><th>단계</th><th>강의</th></tr></thead><tbody>' +
+      CTS.links.map(function (r) { return "<tr><td>" + r[0] + "</td><td>" + r[1].map(function (x) { return '<a href="' + x[1] + '"' + (/^http/.test(x[1]) ? ' target="_blank" rel="noopener"' : "") + ">" + esc(x[0]) + (/^http/.test(x[1]) ? " ↗" : "") + "</a>"; }).join("<br>") + "</td></tr>"; }).join("") +
+      "</tbody></table></div></div>" +
+      '<div class="ask-row ct-bk"><button type="button" class="btn ghost sm" id="ctExport">체크 백업 내려받기</button><label class="btn ghost sm" for="ctImport">백업 불러오기</label><input type="file" id="ctImport" accept=".json" hidden><span class="muted" id="ctMsg" role="status"></span></div></div>';
+    app.querySelectorAll("[data-ck]").forEach(function (el) {
+      el.onchange = function () { if (el.checked) ck[el.dataset.ck] = today; else delete ck[el.dataset.ck]; store(CTS_KEY, JSON.stringify(ck)); viewCts1(); };
+    });
+    document.getElementById("ctExport").onclick = function () {
+      var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({ type: "cts1-check", check: ck }, null, 1)], { type: "application/json" }));
+      a.download = "숫자곳간_전산세무1급_체크_" + today + ".json"; a.click(); document.getElementById("ctMsg").textContent = "백업 파일을 내려받았어요.";
+    };
+    document.getElementById("ctImport").onchange = function () {
+      var f = this.files[0]; if (!f) return; var rd = new FileReader();
+      rd.onload = function () { try { var x = JSON.parse(rd.result); if (!x || x.type !== "cts1-check") throw 0; store(CTS_KEY, JSON.stringify(x.check || {})); viewCts1(); document.getElementById("ctMsg").textContent = "불러왔어요."; } catch (e) { document.getElementById("ctMsg").textContent = "전산세무 체크 백업 파일이 아니에요."; } };
+      rd.readAsText(f);
+    };
+  }
+
   /* 도구함 (2026-12-30): 업무 도구를 묶음별로 모아 찾고 바로 열기. 주소(#/...)와 각 도구의 저장값은 그대로. pc: 인터넷판에서는 숨김 */
   var TOOLS = [
     { g: "연말정산", items: [
@@ -2510,6 +2585,7 @@ function main() {
     else if (nav === "taxcalc") viewTaxCalc();
     else if (nav === "payreport") viewPayReport();
     else if (nav === "tools") viewTools();
+    else if (nav === "cts1") viewCts1();
     else if (nav === "ask") viewAsk();
     else { nav = "home"; viewHome(); }
     document.querySelectorAll(".sidenav a").forEach(function (a) { a.classList.toggle("active", a.dataset.nav === nav); });
