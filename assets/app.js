@@ -1725,6 +1725,10 @@ function main() {
 
   /* 계산기·만들 기능: 아직 만들지 않은 기능을 사용자가 볼 수 있게 모아 둔 목록. 만들면 이 자리에 붙여요. */
   var PLANNED = [
+    { t: "감면·공제 업종 검색", d: "2026-12-30",
+      li: ["업종명이나 업종코드로 찾으면 조특법 제7조 중소기업 특별세액감면, 제6조 창업중소기업 등 세액감면 대상 업종인지 보여 주기",
+           "근거를 함께 표시: 조문에 열거된 업종 이름과 한국표준산업분류(코드·분류명)",
+           "업종 말고도 따져야 할 요건(중소기업 해당 여부, 수도권·지역, 창업 요건, 감면 기간 등)은 안내 목록으로"] },
     { t: "통합고용세액공제 계산기", d: "처음 계획",
       li: ["조세특례제한법 제29조의8 기준으로 상시근로자 증가 인원과 공제액 계산", "청년·장애인 등 우대 인원 구분, 사후관리(인원 감소 시 추가 납부) 확인", "입력한 숫자는 저장하지 않고 화면에서만 계산"] },
     { t: "임원퇴직금 한도초과 계산기", d: "질문함 · 2026-11-20",
@@ -1742,14 +1746,31 @@ function main() {
     { t: "법인세 검토 체크리스트", s: "2026-12", e: "2026-12", st: "완료", m: "PC 곳간에만" },
     { t: "인건비 리포트", s: "2026-12", e: "2026-12", st: "완료", m: "자동 채우기는 급여자료 대사와 함께" },
     { t: "개인사업자 조회 (사업용 계좌·현금영수증 가산세)", s: "2027-01", e: "2027-01", st: "예정", m: "화면지도부터" },
-    { t: "연말정산 소득·세액공제 체크리스트", s: "2027-01", e: "2027-01", st: "예정", m: "" },
-    { t: "연말정산 계산기", s: "2027-01", e: "2027-02", st: "예정", m: "" },
+    { t: "연말정산 소득·세액공제 체크리스트", s: "2026-12", e: "2026-12", st: "완료", m: "" },
+    { t: "연말정산 계산기", s: "2026-12", e: "2026-12", st: "완료", m: "인터넷판에도 공개" },
     { t: "급여자료 ↔ 원천세 신고내역 대사", s: "2027-02", e: "2027-02", st: "예정", m: "" },
+    { t: "감면·공제 업종 검색", s: "2027-02", e: "2027-03", st: "예정", m: "조특법 제6조·제7조 업종, 표준산업분류 근거" },
     { t: "통합고용세액공제 계산기", s: "2027-03", e: "2027-03", st: "예정", m: "법인세 신고 전" },
     { t: "임원퇴직금 한도초과 계산기", s: "2027-03", e: "2027-03", st: "예정", m: "" },
     { t: "매매기준율 환율 가져오기", s: "2027-04", e: "2027-04", st: "예정", m: "" }
   ];
-  function planLoad() { try { var x = JSON.parse(store(PLAN_KEY) || "null"); return Array.isArray(x) ? x : PLAN_DEFAULT.slice(); } catch (e) { return PLAN_DEFAULT.slice(); } }
+  /* 나중에 더한 계획: 이 기기에 저장된 계획표가 있으면 지우지 않고 이 항목만 한 번 끼워 넣음 (2026-12-30) */
+  var PLAN_ADDED = [{ id: "plan-add-2026-12-30", item: { t: "감면·공제 업종 검색", s: "2027-02", e: "2027-03", st: "예정", m: "조특법 제6조·제7조 업종, 표준산업분류 근거" } }];
+  function planLoad() {
+    var x; try { x = JSON.parse(store(PLAN_KEY) || "null"); } catch (e) { x = null; }
+    if (!Array.isArray(x)) return PLAN_DEFAULT.slice();
+    var changed = false;
+    PLAN_ADDED.forEach(function (a) {
+      if (store(a.id)) return;
+      if (!x.some(function (y) { return y.t === a.item.t; })) {
+        var at = x.length; for (var i = 0; i < x.length; i++) if ((x[i].e || "9999") > a.item.e) { at = i; break; }
+        x.splice(at, 0, JSON.parse(JSON.stringify(a.item))); changed = true;
+      }
+      store(a.id, "1");
+    });
+    if (changed) store(PLAN_KEY, JSON.stringify(x));
+    return x;
+  }
   function planSave(list) { store(PLAN_KEY, JSON.stringify(list)); }
   function ymAdd(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + "-" + (m < 9 ? "0" : "") + (m + 1); }
   function planHtml(list, editing) {
@@ -1823,9 +1844,53 @@ function main() {
       });
     });
   }
+  /* 도구함 (2026-12-30): 업무 도구를 묶음별로 모아 찾고 바로 열기. 주소(#/...)와 각 도구의 저장값은 그대로. pc: 인터넷판에서는 숨김 */
+  var TOOLS = [
+    { g: "연말정산", items: [
+      { k: "taxcalc", i: "🧮", t: "연말정산 계산기", d: "급여·가족·카드로 결정세액과 환급 미리 보기, 맞벌이 부부 비교", w: "간소화 환급 결정세액 부부" },
+      { k: "yearend", i: "📝", t: "연말정산 체크리스트", d: "근로자에게 받을 서류와 소득·세액공제 항목 점검", w: "질문지 서류 공제" } ] },
+    { g: "급여 · 인건비", items: [
+      { k: "payroll", i: "💰", t: "급여 및 4대보험 계산기", d: "월급에서 4대보험·원천세를 빼고 실수령액 계산", w: "실수령 국민연금 건강보험 고용보험 원천세" },
+      { k: "payreport", i: "📈", t: "인건비 리포트", d: "거래처에 매달 보내는 인건비 보고서, PDF 2쪽", w: "급여 보고 PDF" } ] },
+    { g: "법인세", items: [
+      { k: "corp", i: "🧾", t: "법인세 검토 체크리스트", d: "회사·사업연도별 공통 규칙 점검, 분개장 넣어 바로 확인", w: "분개장 결산 검토", pc: 1 } ] },
+    { g: "거래처 · 홈택스", items: [
+      { k: "clients", i: "📊", t: "거래처 현황", d: "거래처 목록과 신고 진행 상황", w: "수임 신고 진행", pc: 1 },
+      { k: "collect", i: "📥", t: "자료 자동 수집", d: "홈택스에서 받은 부가세 자료를 거래처별로 모아 보기", w: "홈택스 부가세 매출 매입", pc: 1 } ] },
+    { g: "계획", items: [
+      { k: "calculator", i: "🗓", t: "계산기 · 만들 기능", d: "앞으로 만들 기능 목록과 달별 계획표", w: "계획표 아이디어" } ] }
+  ];
+  function viewTools() {
+    var web = !/^file:/.test(location.href);
+    app.innerHTML = '<h1 class="page-title">도구함</h1><p class="page-sub">필요한 도구를 찾아 누르면 바로 열려요.</p>' +
+      '<div class="tb-search"><input type="search" id="tbQ" placeholder="🔎 도구 찾기 (예: 연말정산, 급여, 홈택스)" aria-label="도구 찾기"></div>' +
+      '<div id="tbList"></div>';
+    function draw(q) {
+      q = (q || "").replace(/\s+/g, "").toLowerCase();
+      var hit = function (x) { return !q || (x.t + x.d + (x.w || "") + (x.g || "")).replace(/\s+/g, "").toLowerCase().indexOf(q) !== -1; };
+      var html = TOOLS.map(function (grp) {
+        var its = grp.items.filter(function (x) { return !(web && x.pc) && hit({ t: x.t, d: x.d, w: x.w, g: grp.g }); });
+        if (!its.length) return "";
+        return '<h2 class="tb-g">' + esc(grp.g) + '</h2><div class="tb-grid">' + its.map(function (x) {
+          return '<a class="tb-item" href="#/' + x.k + '"><span class="tb-ico">' + x.i + '</span><span class="tb-txt"><b>' + esc(x.t) + '</b><span>' + esc(x.d) + "</span></span></a>";
+        }).join("") + "</div>";
+      }).join("");
+      var soon = PLANNED.filter(function (x) { return hit({ t: x.t, d: x.li.join(" "), w: "", g: "다음에 만들 도구" }); });
+      if (soon.length) html += '<h2 class="tb-g">다음에 만들 도구</h2><div class="tb-grid">' + soon.map(function (x) {
+        return '<a class="tb-item tb-soon" href="#/calculator"><span class="tb-ico">⏳</span><span class="tb-txt"><b>' + esc(x.t) + '</b><span>' + esc(x.li[0]) + "</span></span></a>";
+      }).join("") + "</div>";
+      document.getElementById("tbList").innerHTML = html || '<p class="muted">찾는 도구가 없어요. 다른 말로 찾아보세요.</p>';
+    }
+    var qi = document.getElementById("tbQ");
+    qi.oninput = function () { draw(qi.value); };
+    draw("");
+  }
   function viewCalculator() {
     app.innerHTML = '<h1 class="page-title">계산기 · 만들 기능</h1><p class="page-sub">질문함에 남긴 아이디어를 모아 둔 목록이에요. 클로드에게 "급여 계산기 만들어 줘"처럼 말하면 하나씩 만들어 이 자리에 붙여요. 입력한 숫자는 저장하지 않고 화면에서만 계산하게 만들어요.</p>' +
       planCard() +
+      '<div class="card"><b>이미 만든 것</b> <span class="muted">도구함에서 바로 열 수 있어요</span><p style="margin:8px 0 0">' +
+      [["taxcalc", "연말정산 계산기"], ["yearend", "연말정산 체크리스트"], ["payroll", "급여 및 4대보험 계산기"], ["payreport", "인건비 리포트"], ["corp", "법인세 검토 체크리스트"], ["collect", "자료 자동 수집"]].map(function (x) {
+        return '<a class="pill" style="margin:0 6px 6px 0;display:inline-block" href="#/' + x[0] + '">✓ ' + x[1] + "</a>"; }).join("") + "</p></div>" +
       PLANNED.map(function (x) {
         return '<div class="card placeholder"><b>' + esc(x.t) + '</b> <span class="pill soon">만들 예정</span> <span class="muted">' + esc(x.d) + '</span><ul>' +
           x.li.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") + "</ul></div>";
@@ -2427,28 +2492,6 @@ function main() {
     };
   }
 
-  /* 경리 관리 양식 (2026-12-26): '숫자곳간 작업\6. 경리 관리 양식' 의 예시·빈 양식 두 파일만 files/ 로 복사해 내려받게 함 */
-  function viewLedger() {
-    var SH = [
-      ["시작하기", "사용법과 회사 목록. 처음 한 번 회사 정보를 넣어요."],
-      ["월간보고", "대표 보고용 한 장. 다른 시트에서 자동으로 모여요."],
-      ["자금현황", "통장·카드별 잔액과 이번 달 자금 흐름을 봐요."],
-      ["입출금", "통장 입출금 내역을 적는 곳이에요. 대부분의 숫자가 여기서 출발해요."],
-      ["매출매입", "세금계산서·카드 매출과 매입을 거래처별로 적어요."],
-      ["채권채무", "받을 돈(미수금)과 줄 돈(미지급금)을 거래처별로 관리해요."],
-      ["송금요청", "송금 전에 대표 승인을 받은 기록을 남겨요."],
-      ["프리랜서", "3.3% 사업소득 지급 내역. 원천세 신고 때 그대로 써요."],
-      ["손익현황", "월별 매출·비용·이익을 자동으로 보여 줘요."],
-      ["세무일정", "부가세·원천세·법인세 등 신고·납부 기한을 챙겨요."]
-    ];
-    app.innerHTML = '<h1 class="page-title">경리 관리 양식</h1>' +
-      '<p class="page-sub">작은 회사의 경리 업무를 엑셀 하나로 관리하는 양식이에요. <b>노란 칸만 입력하면 회색 칸은 자동으로 계산</b>돼요. 예시 파일(가상 데이터)로 먼저 구경하고, 빈 양식으로 시작하면 돼요.</p>' +
-      '<div class="card co-filter"><a class="btn" href="files/ledger-sample.xlsx" download="경리관리표_예시.xlsx">⬇ 예시 파일 받기 (가상 데이터)</a>' +
-      '<a class="btn ghost" href="files/ledger-blank.xlsx" download="경리관리표_빈양식.xlsx">⬇ 빈 양식 받기</a></div>' +
-      '<div class="card"><h2 style="margin-top:0">시트 안내</h2><table class="cl-table"><thead><tr><th>시트</th><th>무엇을 하나요</th></tr></thead><tbody>' +
-      SH.map(function (r) { return "<tr><td><b>" + r[0] + "</b></td><td>" + r[1] + "</td></tr>"; }).join("") + "</tbody></table></div>";
-  }
-
   /* ---------- 길 찾기(라우터) ---------- */
   function route() {
     var h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
@@ -2469,7 +2512,7 @@ function main() {
     else if (nav === "yearend") viewYearend();
     else if (nav === "taxcalc") viewTaxCalc();
     else if (nav === "payreport") viewPayReport();
-    else if (nav === "ledger") viewLedger();
+    else if (nav === "tools") viewTools();
     else if (nav === "ask") viewAsk();
     else { nav = "home"; viewHome(); }
     document.querySelectorAll(".sidenav a").forEach(function (a) { a.classList.toggle("active", a.dataset.nav === nav); });
@@ -2522,7 +2565,7 @@ function main() {
       if (!box) return;
       var rest = [].filter.call(box.querySelectorAll(":scope > a"), function (a) { return o.items[k].indexOf(a.dataset.key) === -1; });
       o.items[k].forEach(function (key) { var a = navEl.querySelector('.nav-items > a[data-key="' + key + '"]'); if (a) box.appendChild(a); });
-      rest.forEach(function (a) { box.appendChild(a); });  /* 새로 생긴 메뉴는 끝에 */
+      rest.forEach(function (a) { if (a.dataset.key === "tools") box.insertBefore(a, box.firstChild); else box.appendChild(a); });  /* 새로 생긴 메뉴는 끝에 (도구함만 맨 위) */
     });
   }
   function navSetup() {

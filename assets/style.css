@@ -570,3 +570,21 @@ body.nav-edit .nav-reset { display: block; }
 
 /* 연말정산 체크리스트 (2026-12-21) */
 .ys-frame { width: 100%; height: calc(100vh - 230px); min-height: 640px; border: 1px solid var(--line); border-radius: 12px; background: #fff; margin-top: 10px; }
+
+/* 도구함 (2026-12-30) */
+.tb-search { margin: 6px 0 4px; }
+.tb-search input { width: 100%; font: inherit; font-size: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); }
+.tb-g { font-size: 15px; margin: 22px 0 8px; color: var(--text-2); }
+.tb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.tb-item { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); text-decoration: none; }
+.tb-item:hover { border-color: var(--accent); }
+.tb-ico { font-size: 22px; line-height: 1; }
+.tb-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tb-txt span { font-size: 13px; color: var(--text-2); }
+.tb-soon { opacity: .6; background: var(--surface-2, var(--surface)); }
+.tb-soon b { font-weight: 600; }
+@media (max-width: 640px) {
+  .tb-grid { grid-template-columns: 1fr; gap: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .tb-item { border: 0; border-radius: 0; border-bottom: 1px solid var(--line); padding: 12px; align-items: center; }
+  .tb-item:last-child { border-bottom: 0; }
+}
