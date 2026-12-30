@@ -4,6 +4,3 @@ data/summaries.js
 *.xlsx
 *.xls
 *.csv
-# 경리 관리 양식: 예시·빈 양식 두 파일만 예외로 올림 (2026-12-26). 다른 엑셀은 계속 막음
-!files/ledger-sample.xlsx
-!files/ledger-blank.xlsx
