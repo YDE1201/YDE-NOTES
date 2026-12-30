@@ -889,7 +889,7 @@ function main() {
     DICT.forEach(function (d) { if (cats.indexOf(d.category) === -1) cats.push(d.category); });
     app.innerHTML = studyTabs("dict") + '<h1 class="page-title">나의 세무 사전</h1>' +
       '<p class="page-sub">블로그에 쉽게 풀어 쓴 주제마다 조문·해석·실무 포인트를 덧붙였어요. 조문을 누르면 현행 조문이 떠요.</p>' +
-      (DICT.length ? '<div class="searchbox"><input id="dictFilter" placeholder="주제나 단어로 거르기" aria-label="사전 거르기"></div><div id="dictList"></div>' :
+      (DICT.length ? '<div class="searchbox"><input id="dictFilter" placeholder="주제나 단어로 거르기" aria-label="사전 거르기"></div><p class="muted dict-tip">카테고리를 누르면 펼쳐지고 접혀요. 찾기 칸에 적으면 맞는 항목이 모두 펼쳐져요.</p><div id="dictList"></div>' :
         '<div class="card placeholder"><b>아직 사전 항목이 없어요.</b><p class="muted" style="margin:6px 0 0">블로그 주제를 알려 주면 클로드가 항목을 만들어 \'나의 업무 노트\\사전\' 폴더에 넣어 둬요.</p></div>');
     if (!DICT.length) return;
     function draw(f) {
@@ -897,12 +897,23 @@ function main() {
       document.getElementById("dictList").innerHTML = cats.map(function (c) {
         var items = DICT.filter(function (d) { return d.category === c && (!f || (d.title + " " + (d.keywords || []).join(" ") + " " + d.md).toLowerCase().indexOf(f) !== -1); });
         if (!items.length) return "";
-        return '<h2 class="section-h">' + esc(c) + ' <span class="muted">' + items.length + '</span></h2><div class="lec-list">' + items.map(function (d) {
+        var on = f || OPEN.indexOf(c) !== -1;
+        return '<details class="dict-cat" data-cat="' + esc(c) + '"' + (on ? " open" : "") + '><summary><span class="dict-cat-t">' + esc(c) + '</span> <span class="dict-cat-n">' + items.length + '개</span></summary><div class="lec-list">' + items.map(function (d) {
           return '<a class="card lec-item" href="' + dictHref(d) + '"><div class="lec-no">📖</div><div><h3>' + esc(d.title) + (d.draft ? ' <span class="pill soon">살 붙이기 전</span>' : "") + '</h3><p>' +
             esc([d.blog_date ? "블로그 " + d.blog_date : "", (d.keywords || []).slice(0, 5).join(" · ")].filter(Boolean).join("  |  ")) + "</p></div></a>";
-        }).join("") + "</div>";
+        }).join("") + "</div></details>";
       }).join("") || '<p class="muted">맞는 항목이 없어요.</p>';
+      /* 펼침 상태는 이 기기에 기억 (검색 중에 펼친 건 기억하지 않음) */
+      document.querySelectorAll("#dictList details.dict-cat").forEach(function (el) {
+        el.addEventListener("toggle", function () {
+          if (f) return;
+          var c = el.dataset.cat, i = OPEN.indexOf(c);
+          if (el.open && i === -1) OPEN.push(c); if (!el.open && i !== -1) OPEN.splice(i, 1);
+          store("dict-open", JSON.stringify(OPEN));
+        });
+      });
     }
+    var OPEN; try { OPEN = JSON.parse(store("dict-open") || "[]") || []; } catch (e) { OPEN = []; }
     draw("");
     document.getElementById("dictFilter").oninput = function () { draw(this.value); };
   }
@@ -1755,9 +1766,9 @@ function main() {
     { t: "매매기준율 환율 가져오기", s: "2027-04", e: "2027-04", st: "예정", m: "" }
   ];
   /* 나중에 더한 계획: 이 기기에 저장된 계획표가 있으면 지우지 않고 이 항목만 한 번 끼워 넣음 (2026-12-30) */
-  var PLAN_ADDED = [{ id: "plan-add-cts1", has: "전산세무", item: { t: "전산세무 1급 시험 준비 (4/3 시험)", s: "2026-12", e: "2027-04", st: "진행", m: "세무 공부 > 전산세무 1급 계획에서 단계별로 체크" } },
+  var PLAN_ADDED = [{ id: "plan-add-cts1", has: "전산세무", item: { t: "전산세무 1급 시험 준비 (4/3 시험)", s: "2027-01", e: "2027-04", st: "진행", m: "세무 공부 > 전산세무 1급 계획에서 단계별로 체크" } },
                     { id: "plan-add-2026-12-30", item: { t: "감면·공제 업종 검색", s: "2027-02", e: "2027-03", st: "예정", m: "조특법 제6조·제7조 업종, 표준산업분류 근거" } }];
-  PLAN_DEFAULT.unshift({ t: "전산세무 1급 시험 준비 (4/3 시험)", s: "2026-12", e: "2027-04", st: "진행", m: "세무 공부 > 전산세무 1급 계획에서 단계별로 체크" });
+  PLAN_DEFAULT.unshift({ t: "전산세무 1급 시험 준비 (4/3 시험)", s: "2027-01", e: "2027-04", st: "진행", m: "세무 공부 > 전산세무 1급 계획에서 단계별로 체크" });
   function planLoad() {
     var x; try { x = JSON.parse(store(PLAN_KEY) || "null"); } catch (e) { x = null; }
     if (!Array.isArray(x)) return PLAN_DEFAULT.slice();
@@ -1770,6 +1781,11 @@ function main() {
       }
       store(a.id, "1");
     });
+    /* 전산세무 시작 달 12월 → 1월 (2026-12-30 일정 조정). 사람이 이미 다른 달로 바꿨으면 두기 */
+    if (!store("plan-fix-cts1-start")) {
+      x.forEach(function (y) { if (y.t === "전산세무 1급 시험 준비 (4/3 시험)" && y.s === "2026-12") { y.s = "2027-01"; changed = true; } });
+      store("plan-fix-cts1-start", "1");
+    }
     if (changed) store(PLAN_KEY, JSON.stringify(x));
     return x;
   }
@@ -1854,8 +1870,9 @@ function main() {
     score: [["이론", "재무회계", 10, "10%"], ["이론", "원가회계", 10, "25%"], ["이론", "세무회계(법인세·부가세·소득세, 연말정산 포함)", 10, "5%"],
             ["실무", "전표입력·결산", 15, "10%"], ["실무", "부가가치세", 15, "10%"], ["실무", "원천제세", 10, "5%"], ["실무", "법인세무조정", 30, "20%"], ["", "기출 실전", "", "15%"]],
     steps: [
-      { n: "원가 기초", a: "2026-12-30", b: "2027-01-10", l: ["2026-12-30", "2027-01-05", "원가 흐름, 제조원가명세서, 부문별·개별원가"], p: ["2027-01-06", "2027-01-10", "기출 원가"], ok: "제조원가명세서를 혼자 채운다" },
-      { n: "원가 마무리", a: "2027-01-11", b: "2027-01-24", l: ["2027-01-11", "2027-01-18", "종합·결합·표준원가"], p: ["2027-01-19", "2027-01-24", "기출 원가"], ok: "원가 5문제 중 4개 정답" },
+      { rest: "준비: 수강 신청만 하고 쉬기", a: "2026-12-30", b: "2027-01-03" },
+      { n: "원가 기초", a: "2027-01-04", b: "2027-01-13", l: ["2027-01-04", "2027-01-09", "원가 흐름, 제조원가명세서, 부문별·개별원가"], p: ["2027-01-10", "2027-01-13", "기출 원가"], ok: "제조원가명세서를 혼자 채운다" },
+      { n: "원가 마무리", a: "2027-01-14", b: "2027-01-24", l: ["2027-01-14", "2027-01-20", "종합·결합·표준원가"], p: ["2027-01-21", "2027-01-24", "기출 원가"], ok: "원가 5문제 중 4개 정답" },
       { n: "재무회계·세무 이론", a: "2027-01-25", b: "2027-02-05", l: ["2027-01-25", "2027-01-28", "재무회계(사채, 유가증권, 자본, 회계변경)"], l2: ["2027-01-29", "2027-01-31", "부가세·소득세 이론(공급시기, 영세율·면세, 소득 구분, 연말정산 공제 요건)"], p: ["2027-02-01", "2027-02-05", "기출 이론 2회분"], ok: "이론 30점 중 21점" },
       { rest: "설 연휴 쉬기", a: "2027-02-06", b: "2027-02-09" },
       { n: "KcLep 전표·결산", a: "2027-02-10", b: "2027-02-16", l: ["2027-02-10", "2027-02-11", "설치·화면 익히기"], p: ["2027-02-12", "2027-02-16", "기출 전표·결산"], ok: "15점 중 10점" },
